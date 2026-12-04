@@ -28,7 +28,7 @@ var jQuery_1_8_2 = jQuery_1_8_2 || $.noConflict();
 		}
 		
 		function formatImage(val, obj) {
-			var src = val != null ? val : 'app/web/img/backend/no-image.png';
+			var src = (val != null && val != '') ? val : 'app/web/img/backend/no-image.png';
 			return ['<a href="index.php?controller=pjAdminLines&action=pjActionUpdate&id=', obj.id ,'"><img src="', src, '" style="width: 100px" /></a>'].join("");
 		}
 		if ($("#grid").length > 0 && datagrid) {

@@ -48,7 +48,7 @@ class pjFrontEnd extends pjFront
 	    
 	    $theme = $this->option_arr['o_theme'];
 	    $fonts = $this->option_arr['o_theme'];
-	    if($this->_get->check('theme') && in_array($this->_get->toString('theme'), array('theme1', 'theme2', 'theme3', 'theme4', 'theme5', 'theme6', 'theme7', 'theme8', 'theme9', 'theme10')))
+	    if($this->_get->check('theme') && in_array($this->_get->toString('theme'), array('theme1', 'theme2', 'theme3', 'theme4', 'theme5', 'theme6', 'theme7', 'theme8', 'theme9', 'theme10', 'theme11')))
 	    {
 	        $theme = $this->_get->toString('theme');
 	        $fonts = $this->_get->toString('theme');
@@ -61,6 +61,12 @@ class pjFrontEnd extends pjFront
 				array('file' => 'transitions.css', 'path' => PJ_CSS_PATH)
 		);
 		header("Content-Type: text/css; charset=utf-8");
+		$theme11_design = '';
+		if($theme == 'theme11')
+		{
+			$theme11_design = pjTheme11::buildCss($this->option_arr);
+			echo pjTheme11::fontImport($this->option_arr);
+		}
 		foreach ($arr as $item)
 		{
 			ob_start();
@@ -79,6 +85,10 @@ class pjFrontEnd extends pjFront
 						$string
 				) . "\n";
 			}
+		}
+		if($theme11_design != '')
+		{
+			echo str_replace("pjWrapper", "pjWrapperShuttleBooking_" . $theme, $theme11_design) . "\n";
 		}
 		exit;
 	}

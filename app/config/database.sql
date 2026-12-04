@@ -209,7 +209,8 @@ INSERT INTO `shuttle_options` (`foreign_id`, `key`, `tab_id`, `value`, `label`, 
 (1, 'o_bf_include_terminal', 4, '1|2|3::2', 'No|Yes|Yes (required)', 'enum', 18, 1, NULL),
 (1, 'o_bf_include_captcha', 4, '1|2|3::3', 'No|Yes|Yes (required)', 'enum', 19, 1, NULL),
 
-(1, 'o_theme', 99, 'theme1|theme2|theme3|theme4|theme5|theme6|theme7|theme8|theme9|theme10::theme1', 'Theme 1|Theme 2|Theme 3|Theme 4|Theme 5|Theme 6|Theme 7|Theme 8|Theme 9|Theme 10', 'enum', NULL, 0, NULL),
+(1, 'o_theme', 99, 'theme1|theme2|theme3|theme4|theme5|theme6|theme7|theme8|theme9|theme10|theme11::theme11', 'Theme 1|Theme 2|Theme 3|Theme 4|Theme 5|Theme 6|Theme 7|Theme 8|Theme 9|Theme 10|Theme 11', 'enum', NULL, 0, NULL),
+(1, 'o_theme11_design', 99, '', NULL, 'string', NULL, 0, NULL),
 (1, 'o_terms', 5, '', NULL, 'text', 1, 1, NULL),
 (1, 'o_multi_lang', 99, '1|0::1', NULL, 'enum', NULL, 0, NULL),
 (1, 'o_fields_index', 99, 'd874fcc5fe73b90d770a544664a3775d', NULL, 'string', NULL, 0, NULL);
@@ -4312,3 +4313,231 @@ INSERT INTO `shuttle_plugin_base_multi_lang` VALUES (NULL, @id, 'pjBaseField', '
 INSERT INTO `shuttle_plugin_base_fields` VALUES (NULL, 'lblEmailNotificationNotSet', 'backend', 'lblEmailNotificationNotSet', 'script', '2022-06-16 09:30:55');
 SET @id := (SELECT LAST_INSERT_ID());
 INSERT INTO `shuttle_plugin_base_multi_lang` VALUES (NULL, @id, 'pjBaseField', '::LOCALE::', 'title', 'The notifiation content have not set yet.', 'script');
+
+INSERT INTO `shuttle_plugin_base_fields` VALUES (NULL, 'option_themes_ARRAY_11', 'arrays', 'Label / Theme 11', 'script', NULL);
+SET @id := (SELECT LAST_INSERT_ID());
+INSERT INTO `shuttle_plugin_base_multi_lang` VALUES (NULL, @id, 'pjBaseField', '::LOCALE::', 'title', 'Theme 11', 'script');
+
+INSERT INTO `shuttle_plugin_base_fields` VALUES (NULL, 'lblTheme11Design', 'backend', 'Label / Theme 11 – Customize design', 'script', NULL);
+SET @id := (SELECT LAST_INSERT_ID());
+INSERT INTO `shuttle_plugin_base_multi_lang` VALUES (NULL, @id, 'pjBaseField', '::LOCALE::', 'title', 'Theme 11 – Customize design', 'script');
+
+INSERT INTO `shuttle_plugin_base_fields` VALUES (NULL, 'lblTheme11DesignDesc', 'backend', 'Label / Pick a colour palette or choose your own colours, font and corner style. The changes apply to the booking widget while Theme 11 is in use.', 'script', NULL);
+SET @id := (SELECT LAST_INSERT_ID());
+INSERT INTO `shuttle_plugin_base_multi_lang` VALUES (NULL, @id, 'pjBaseField', '::LOCALE::', 'title', 'Pick a colour palette or choose your own colours, font and corner style. The changes apply to the booking widget while Theme 11 is in use.', 'script');
+
+INSERT INTO `shuttle_plugin_base_fields` VALUES (NULL, 'lblTheme11Palette', 'backend', 'Label / Colour palette', 'script', NULL);
+SET @id := (SELECT LAST_INSERT_ID());
+INSERT INTO `shuttle_plugin_base_multi_lang` VALUES (NULL, @id, 'pjBaseField', '::LOCALE::', 'title', 'Colour palette', 'script');
+
+INSERT INTO `shuttle_plugin_base_fields` VALUES (NULL, 'lblTheme11Colors', 'backend', 'Label / Colours', 'script', NULL);
+SET @id := (SELECT LAST_INSERT_ID());
+INSERT INTO `shuttle_plugin_base_multi_lang` VALUES (NULL, @id, 'pjBaseField', '::LOCALE::', 'title', 'Colours', 'script');
+
+INSERT INTO `shuttle_plugin_base_fields` VALUES (NULL, 'lblTheme11Font', 'backend', 'Label / Font', 'script', NULL);
+SET @id := (SELECT LAST_INSERT_ID());
+INSERT INTO `shuttle_plugin_base_multi_lang` VALUES (NULL, @id, 'pjBaseField', '::LOCALE::', 'title', 'Font', 'script');
+
+INSERT INTO `shuttle_plugin_base_fields` VALUES (NULL, 'lblTheme11Shape', 'backend', 'Label / Corner style', 'script', NULL);
+SET @id := (SELECT LAST_INSERT_ID());
+INSERT INTO `shuttle_plugin_base_multi_lang` VALUES (NULL, @id, 'pjBaseField', '::LOCALE::', 'title', 'Corner style', 'script');
+
+INSERT INTO `shuttle_plugin_base_fields` VALUES (NULL, 'lblTheme11Shape_sharp', 'backend', 'Label / Sharp', 'script', NULL);
+SET @id := (SELECT LAST_INSERT_ID());
+INSERT INTO `shuttle_plugin_base_multi_lang` VALUES (NULL, @id, 'pjBaseField', '::LOCALE::', 'title', 'Sharp', 'script');
+
+INSERT INTO `shuttle_plugin_base_fields` VALUES (NULL, 'lblTheme11Shape_soft', 'backend', 'Label / Soft', 'script', NULL);
+SET @id := (SELECT LAST_INSERT_ID());
+INSERT INTO `shuttle_plugin_base_multi_lang` VALUES (NULL, @id, 'pjBaseField', '::LOCALE::', 'title', 'Soft', 'script');
+
+INSERT INTO `shuttle_plugin_base_fields` VALUES (NULL, 'lblTheme11Shape_round', 'backend', 'Label / Round', 'script', NULL);
+SET @id := (SELECT LAST_INSERT_ID());
+INSERT INTO `shuttle_plugin_base_multi_lang` VALUES (NULL, @id, 'pjBaseField', '::LOCALE::', 'title', 'Round', 'script');
+
+INSERT INTO `shuttle_plugin_base_fields` VALUES (NULL, 'lblTheme11Border', 'backend', 'Label / Border width', 'script', NULL);
+SET @id := (SELECT LAST_INSERT_ID());
+INSERT INTO `shuttle_plugin_base_multi_lang` VALUES (NULL, @id, 'pjBaseField', '::LOCALE::', 'title', 'Border width', 'script');
+
+INSERT INTO `shuttle_plugin_base_fields` VALUES (NULL, 'lblTheme11Bw_0', 'backend', 'Label / None', 'script', NULL);
+SET @id := (SELECT LAST_INSERT_ID());
+INSERT INTO `shuttle_plugin_base_multi_lang` VALUES (NULL, @id, 'pjBaseField', '::LOCALE::', 'title', 'None', 'script');
+
+INSERT INTO `shuttle_plugin_base_fields` VALUES (NULL, 'lblTheme11Bw_1', 'backend', 'Label / Thin', 'script', NULL);
+SET @id := (SELECT LAST_INSERT_ID());
+INSERT INTO `shuttle_plugin_base_multi_lang` VALUES (NULL, @id, 'pjBaseField', '::LOCALE::', 'title', 'Thin', 'script');
+
+INSERT INTO `shuttle_plugin_base_fields` VALUES (NULL, 'lblTheme11Bw_2', 'backend', 'Label / Medium', 'script', NULL);
+SET @id := (SELECT LAST_INSERT_ID());
+INSERT INTO `shuttle_plugin_base_multi_lang` VALUES (NULL, @id, 'pjBaseField', '::LOCALE::', 'title', 'Medium', 'script');
+
+INSERT INTO `shuttle_plugin_base_fields` VALUES (NULL, 'lblTheme11Save', 'backend', 'Label / Save design', 'script', NULL);
+SET @id := (SELECT LAST_INSERT_ID());
+INSERT INTO `shuttle_plugin_base_multi_lang` VALUES (NULL, @id, 'pjBaseField', '::LOCALE::', 'title', 'Save design', 'script');
+
+INSERT INTO `shuttle_plugin_base_fields` VALUES (NULL, 'lblTheme11Reset', 'backend', 'Label / Reset to default', 'script', NULL);
+SET @id := (SELECT LAST_INSERT_ID());
+INSERT INTO `shuttle_plugin_base_multi_lang` VALUES (NULL, @id, 'pjBaseField', '::LOCALE::', 'title', 'Reset to default', 'script');
+
+INSERT INTO `shuttle_plugin_base_fields` VALUES (NULL, 'lblTheme11Saved', 'backend', 'Label / Design saved.', 'script', NULL);
+SET @id := (SELECT LAST_INSERT_ID());
+INSERT INTO `shuttle_plugin_base_multi_lang` VALUES (NULL, @id, 'pjBaseField', '::LOCALE::', 'title', 'Design saved.', 'script');
+
+INSERT INTO `shuttle_plugin_base_fields` VALUES (NULL, 'lblTheme11Pal_royal', 'backend', 'Label / Royal', 'script', NULL);
+SET @id := (SELECT LAST_INSERT_ID());
+INSERT INTO `shuttle_plugin_base_multi_lang` VALUES (NULL, @id, 'pjBaseField', '::LOCALE::', 'title', 'Royal', 'script');
+
+INSERT INTO `shuttle_plugin_base_fields` VALUES (NULL, 'lblTheme11Pal_coral', 'backend', 'Label / Sunset Coral', 'script', NULL);
+SET @id := (SELECT LAST_INSERT_ID());
+INSERT INTO `shuttle_plugin_base_multi_lang` VALUES (NULL, @id, 'pjBaseField', '::LOCALE::', 'title', 'Sunset Coral', 'script');
+
+INSERT INTO `shuttle_plugin_base_fields` VALUES (NULL, 'lblTheme11Pal_ocean', 'backend', 'Label / Ocean', 'script', NULL);
+SET @id := (SELECT LAST_INSERT_ID());
+INSERT INTO `shuttle_plugin_base_multi_lang` VALUES (NULL, @id, 'pjBaseField', '::LOCALE::', 'title', 'Ocean', 'script');
+
+INSERT INTO `shuttle_plugin_base_fields` VALUES (NULL, 'lblTheme11Pal_gold', 'backend', 'Label / Midnight Gold', 'script', NULL);
+SET @id := (SELECT LAST_INSERT_ID());
+INSERT INTO `shuttle_plugin_base_multi_lang` VALUES (NULL, @id, 'pjBaseField', '::LOCALE::', 'title', 'Midnight Gold', 'script');
+
+INSERT INTO `shuttle_plugin_base_fields` VALUES (NULL, 'lblTheme11Pal_forest', 'backend', 'Label / Forest', 'script', NULL);
+SET @id := (SELECT LAST_INSERT_ID());
+INSERT INTO `shuttle_plugin_base_multi_lang` VALUES (NULL, @id, 'pjBaseField', '::LOCALE::', 'title', 'Forest', 'script');
+
+INSERT INTO `shuttle_plugin_base_fields` VALUES (NULL, 'lblTheme11Pal_plum', 'backend', 'Label / Plum', 'script', NULL);
+SET @id := (SELECT LAST_INSERT_ID());
+INSERT INTO `shuttle_plugin_base_multi_lang` VALUES (NULL, @id, 'pjBaseField', '::LOCALE::', 'title', 'Plum', 'script');
+
+INSERT INTO `shuttle_plugin_base_fields` VALUES (NULL, 'lblTheme11Pal_slate', 'backend', 'Label / Slate', 'script', NULL);
+SET @id := (SELECT LAST_INSERT_ID());
+INSERT INTO `shuttle_plugin_base_multi_lang` VALUES (NULL, @id, 'pjBaseField', '::LOCALE::', 'title', 'Slate', 'script');
+
+INSERT INTO `shuttle_plugin_base_fields` VALUES (NULL, 'lblTheme11Pal_rose', 'backend', 'Label / Rose', 'script', NULL);
+SET @id := (SELECT LAST_INSERT_ID());
+INSERT INTO `shuttle_plugin_base_multi_lang` VALUES (NULL, @id, 'pjBaseField', '::LOCALE::', 'title', 'Rose', 'script');
+
+INSERT INTO `shuttle_plugin_base_fields` VALUES (NULL, 'lblTheme11Pal_amber', 'backend', 'Label / Amber', 'script', NULL);
+SET @id := (SELECT LAST_INSERT_ID());
+INSERT INTO `shuttle_plugin_base_multi_lang` VALUES (NULL, @id, 'pjBaseField', '::LOCALE::', 'title', 'Amber', 'script');
+
+INSERT INTO `shuttle_plugin_base_fields` VALUES (NULL, 'lblTheme11C_accent', 'backend', 'Label / Primary / buttons', 'script', NULL);
+SET @id := (SELECT LAST_INSERT_ID());
+INSERT INTO `shuttle_plugin_base_multi_lang` VALUES (NULL, @id, 'pjBaseField', '::LOCALE::', 'title', 'Primary / buttons', 'script');
+
+INSERT INTO `shuttle_plugin_base_fields` VALUES (NULL, 'lblTheme11C_accent_dark', 'backend', 'Label / Button hover', 'script', NULL);
+SET @id := (SELECT LAST_INSERT_ID());
+INSERT INTO `shuttle_plugin_base_multi_lang` VALUES (NULL, @id, 'pjBaseField', '::LOCALE::', 'title', 'Button hover', 'script');
+
+INSERT INTO `shuttle_plugin_base_fields` VALUES (NULL, 'lblTheme11C_on_accent', 'backend', 'Label / Button text', 'script', NULL);
+SET @id := (SELECT LAST_INSERT_ID());
+INSERT INTO `shuttle_plugin_base_multi_lang` VALUES (NULL, @id, 'pjBaseField', '::LOCALE::', 'title', 'Button text', 'script');
+
+INSERT INTO `shuttle_plugin_base_fields` VALUES (NULL, 'lblTheme11C_back', 'backend', 'Label / Back button', 'script', NULL);
+SET @id := (SELECT LAST_INSERT_ID());
+INSERT INTO `shuttle_plugin_base_multi_lang` VALUES (NULL, @id, 'pjBaseField', '::LOCALE::', 'title', 'Back button', 'script');
+
+INSERT INTO `shuttle_plugin_base_fields` VALUES (NULL, 'lblTheme11C_page', 'backend', 'Label / Page background', 'script', NULL);
+SET @id := (SELECT LAST_INSERT_ID());
+INSERT INTO `shuttle_plugin_base_multi_lang` VALUES (NULL, @id, 'pjBaseField', '::LOCALE::', 'title', 'Page background', 'script');
+
+INSERT INTO `shuttle_plugin_base_fields` VALUES (NULL, 'lblTheme11C_card', 'backend', 'Label / Card background', 'script', NULL);
+SET @id := (SELECT LAST_INSERT_ID());
+INSERT INTO `shuttle_plugin_base_multi_lang` VALUES (NULL, @id, 'pjBaseField', '::LOCALE::', 'title', 'Card background', 'script');
+
+INSERT INTO `shuttle_plugin_base_fields` VALUES (NULL, 'lblTheme11C_input', 'backend', 'Label / Field background', 'script', NULL);
+SET @id := (SELECT LAST_INSERT_ID());
+INSERT INTO `shuttle_plugin_base_multi_lang` VALUES (NULL, @id, 'pjBaseField', '::LOCALE::', 'title', 'Field background', 'script');
+
+INSERT INTO `shuttle_plugin_base_fields` VALUES (NULL, 'lblTheme11C_heading', 'backend', 'Label / Headings', 'script', NULL);
+SET @id := (SELECT LAST_INSERT_ID());
+INSERT INTO `shuttle_plugin_base_multi_lang` VALUES (NULL, @id, 'pjBaseField', '::LOCALE::', 'title', 'Headings', 'script');
+
+INSERT INTO `shuttle_plugin_base_fields` VALUES (NULL, 'lblTheme11C_body', 'backend', 'Label / Body text', 'script', NULL);
+SET @id := (SELECT LAST_INSERT_ID());
+INSERT INTO `shuttle_plugin_base_multi_lang` VALUES (NULL, @id, 'pjBaseField', '::LOCALE::', 'title', 'Body text', 'script');
+
+INSERT INTO `shuttle_plugin_base_fields` VALUES (NULL, 'lblTheme11C_line', 'backend', 'Label / Borders', 'script', NULL);
+SET @id := (SELECT LAST_INSERT_ID());
+INSERT INTO `shuttle_plugin_base_multi_lang` VALUES (NULL, @id, 'pjBaseField', '::LOCALE::', 'title', 'Borders', 'script');
+
+INSERT INTO `shuttle_plugin_base_fields` VALUES (NULL, 'lblTheme11C_soft', 'backend', 'Label / Tinted areas', 'script', NULL);
+SET @id := (SELECT LAST_INSERT_ID());
+INSERT INTO `shuttle_plugin_base_multi_lang` VALUES (NULL, @id, 'pjBaseField', '::LOCALE::', 'title', 'Tinted areas', 'script');
+
+INSERT INTO `shuttle_plugin_base_fields` VALUES (NULL, 'lblTheme11Img', 'backend', 'Label / Photo corners', 'script', NULL);
+SET @id := (SELECT LAST_INSERT_ID());
+INSERT INTO `shuttle_plugin_base_multi_lang` VALUES (NULL, @id, 'pjBaseField', '::LOCALE::', 'title', 'Photo corners', 'script');
+
+INSERT INTO `shuttle_plugin_base_fields` VALUES (NULL, 'lblTheme11Img_square', 'backend', 'Label / Square', 'script', NULL);
+SET @id := (SELECT LAST_INSERT_ID());
+INSERT INTO `shuttle_plugin_base_multi_lang` VALUES (NULL, @id, 'pjBaseField', '::LOCALE::', 'title', 'Square', 'script');
+
+INSERT INTO `shuttle_plugin_base_fields` VALUES (NULL, 'lblTheme11Img_rounded', 'backend', 'Label / Rounded', 'script', NULL);
+SET @id := (SELECT LAST_INSERT_ID());
+INSERT INTO `shuttle_plugin_base_multi_lang` VALUES (NULL, @id, 'pjBaseField', '::LOCALE::', 'title', 'Rounded', 'script');
+
+INSERT INTO `shuttle_plugin_base_fields` VALUES (NULL, 'lblTheme11Img_pill', 'backend', 'Label / Pill', 'script', NULL);
+SET @id := (SELECT LAST_INSERT_ID());
+INSERT INTO `shuttle_plugin_base_multi_lang` VALUES (NULL, @id, 'pjBaseField', '::LOCALE::', 'title', 'Pill', 'script');
+
+INSERT INTO `shuttle_plugin_base_fields` VALUES (NULL, 'lblTheme11Fit', 'backend', 'Label / Image fit', 'script', NULL);
+SET @id := (SELECT LAST_INSERT_ID());
+INSERT INTO `shuttle_plugin_base_multi_lang` VALUES (NULL, @id, 'pjBaseField', '::LOCALE::', 'title', 'Image fit', 'script');
+
+INSERT INTO `shuttle_plugin_base_fields` VALUES (NULL, 'lblTheme11Fit_contain', 'backend', 'Label / Contain (whole photo)', 'script', NULL);
+SET @id := (SELECT LAST_INSERT_ID());
+INSERT INTO `shuttle_plugin_base_multi_lang` VALUES (NULL, @id, 'pjBaseField', '::LOCALE::', 'title', 'Contain (whole photo)', 'script');
+
+INSERT INTO `shuttle_plugin_base_fields` VALUES (NULL, 'lblTheme11Fit_cover', 'backend', 'Label / Cover (fill and crop)', 'script', NULL);
+SET @id := (SELECT LAST_INSERT_ID());
+INSERT INTO `shuttle_plugin_base_multi_lang` VALUES (NULL, @id, 'pjBaseField', '::LOCALE::', 'title', 'Cover (fill and crop)', 'script');
+
+INSERT INTO `shuttle_plugin_base_fields` VALUES (NULL, 'front_choose_departure_time', 'frontend', 'Label / Choose departure time (Theme 11 vehicle card)', 'script', NULL);
+SET @id := (SELECT LAST_INSERT_ID());
+INSERT INTO `shuttle_plugin_base_multi_lang` VALUES (NULL, @id, 'pjBaseField', '::LOCALE::', 'title', 'Choose departure time', 'script');
+
+INSERT INTO `shuttle_plugin_base_fields` VALUES (NULL, 'front_times_available', 'frontend', 'Label / Times available (Theme 11 vehicle card)', 'script', NULL);
+SET @id := (SELECT LAST_INSERT_ID());
+INSERT INTO `shuttle_plugin_base_multi_lang` VALUES (NULL, @id, 'pjBaseField', '::LOCALE::', 'title', 'Times available', 'script');
+
+INSERT INTO `shuttle_plugin_base_fields` VALUES (NULL, 'front_your_transfer', 'frontend', 'Label / Your transfer (Theme 11 checkout)', 'script', NULL);
+SET @id := (SELECT LAST_INSERT_ID());
+INSERT INTO `shuttle_plugin_base_multi_lang` VALUES (NULL, @id, 'pjBaseField', '::LOCALE::', 'title', 'Your transfer', 'script');
+
+INSERT INTO `shuttle_plugin_base_fields` VALUES (NULL, 'front_vehicle', 'frontend', 'Label / Vehicle (Theme 11 checkout)', 'script', NULL);
+SET @id := (SELECT LAST_INSERT_ID());
+INSERT INTO `shuttle_plugin_base_multi_lang` VALUES (NULL, @id, 'pjBaseField', '::LOCALE::', 'title', 'Vehicle', 'script');
+
+INSERT INTO `shuttle_plugin_base_fields` VALUES (NULL, 'front_payment', 'frontend', 'Label / Payment (Theme 11 checkout)', 'script', NULL);
+SET @id := (SELECT LAST_INSERT_ID());
+INSERT INTO `shuttle_plugin_base_multi_lang` VALUES (NULL, @id, 'pjBaseField', '::LOCALE::', 'title', 'Payment', 'script');
+
+INSERT INTO `shuttle_plugin_base_fields` VALUES (NULL, 'front_name', 'frontend', 'Label / Name (Theme 11 checkout)', 'script', NULL);
+SET @id := (SELECT LAST_INSERT_ID());
+INSERT INTO `shuttle_plugin_base_multi_lang` VALUES (NULL, @id, 'pjBaseField', '::LOCALE::', 'title', 'Name', 'script');
+
+INSERT INTO `shuttle_plugin_base_fields` VALUES (NULL, 'front_flight', 'frontend', 'Label / Flight (Theme 11 checkout)', 'script', NULL);
+SET @id := (SELECT LAST_INSERT_ID());
+INSERT INTO `shuttle_plugin_base_multi_lang` VALUES (NULL, @id, 'pjBaseField', '::LOCALE::', 'title', 'Flight', 'script');
+
+INSERT INTO `shuttle_plugin_base_fields` VALUES (NULL, 'front_airport_terminal', 'frontend', 'Label / Airport / Terminal (Theme 11 search)', 'script', NULL);
+SET @id := (SELECT LAST_INSERT_ID());
+INSERT INTO `shuttle_plugin_base_multi_lang` VALUES (NULL, @id, 'pjBaseField', '::LOCALE::', 'title', 'Airport / Terminal', 'script');
+
+INSERT INTO `shuttle_plugin_base_fields` VALUES (NULL, 'front_dropoff_location', 'frontend', 'Label / Drop-off location (Theme 11 search)', 'script', NULL);
+SET @id := (SELECT LAST_INSERT_ID());
+INSERT INTO `shuttle_plugin_base_multi_lang` VALUES (NULL, @id, 'pjBaseField', '::LOCALE::', 'title', 'Drop-off location', 'script');
+
+INSERT INTO `shuttle_plugin_base_fields` VALUES (NULL, 'front_pickup_location', 'frontend', 'Label / Pick-up location (Theme 11 search)', 'script', NULL);
+SET @id := (SELECT LAST_INSERT_ID());
+INSERT INTO `shuttle_plugin_base_multi_lang` VALUES (NULL, @id, 'pjBaseField', '::LOCALE::', 'title', 'Pick-up location', 'script');
+
+INSERT INTO `shuttle_plugin_base_fields` VALUES (NULL, 'front_departure_date', 'frontend', 'Label / Departure date (Theme 11 search)', 'script', NULL);
+SET @id := (SELECT LAST_INSERT_ID());
+INSERT INTO `shuttle_plugin_base_multi_lang` VALUES (NULL, @id, 'pjBaseField', '::LOCALE::', 'title', 'Departure date', 'script');
+
+INSERT INTO `shuttle_plugin_base_fields` VALUES (NULL, 'front_step_airport', 'frontend', 'Label / Choose airport (Theme 11 search)', 'script', NULL);
+SET @id := (SELECT LAST_INSERT_ID());
+INSERT INTO `shuttle_plugin_base_multi_lang` VALUES (NULL, @id, 'pjBaseField', '::LOCALE::', 'title', 'Choose airport', 'script');
+
+INSERT INTO `shuttle_plugin_base_fields` VALUES (NULL, 'front_step_vehicle', 'frontend', 'Label / Select vehicle (Theme 11 search)', 'script', NULL);
+SET @id := (SELECT LAST_INSERT_ID());
+INSERT INTO `shuttle_plugin_base_multi_lang` VALUES (NULL, @id, 'pjBaseField', '::LOCALE::', 'title', 'Select vehicle', 'script');

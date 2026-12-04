@@ -76,10 +76,11 @@ var jQuery_1_8_2 = jQuery_1_8_2 || $.noConflict();
 			var $grid = $("#grid").datagrid({
 				buttons: buttonOpts,
 				columns: [{text: myLabel.title, type: "text", sortable: true, editable: false},
-				          {text: myLabel.address, type: "text", sortable: true, editable: false}],
+				          {text: myLabel.address, type: "text", sortable: true, editable: false},
+				          {text: myLabel.type, type: "text", sortable: true, editable: false}],
 				dataUrl: "index.php?controller=pjAdminLocations&action=pjActionGetLocation",
 				dataType: "json",
-				fields: ['title', 'address'],
+				fields: ['title', 'address', 'type'],
 				paginator: {
 					actions: actionOptions,
 					gotoPage: true,

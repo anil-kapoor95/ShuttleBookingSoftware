@@ -1,5 +1,10 @@
 <?php
 include_once dirname(__FILE__) . '/elements/header.php';
+if($pjSbsIs11)
+{
+	include dirname(__FILE__) . '/theme11/pjActionLines.php';
+	return;
+}
 $STORE = @$_SESSION[$controller->defaultStore];
 $SEARCH = @$_SESSION[$controller->defaultStore]['search'];
 $passengers = !empty($SEARCH['passengers']) ? $SEARCH['passengers'] : 0;

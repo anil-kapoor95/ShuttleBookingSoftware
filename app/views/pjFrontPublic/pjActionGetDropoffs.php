@@ -2,9 +2,11 @@
 $SEARCH = @$_SESSION[$controller->defaultStore]['search'];
 $traveling = $controller->_get->toString('traveling'); 
 $index = $controller->_get->toInt('index');
+$pjSbsIs11 = $controller->_get->check('theme') && $controller->_get->toString('theme') === 'theme11';
 ?>
-<label class="pjSbsLocationLabel pjSbsLocation-from" style="display:<?php echo $traveling == 'from' ? '' : 'none';?>;"><?php __('front_avail_dropoff_locations');?>:</label>
-<label class="pjSbsLocationLabel pjSbsLocation-to" style="display:<?php echo $traveling == 'from' ? 'none' : '';?>;"><?php __('front_avail_pickup_locations');?>:</label>	
+<label class="pjSbsLocationLabel pjSbsLocation-from" style="display:<?php echo $traveling == 'from' ? '' : 'none';?>;"><?php __($pjSbsIs11 ? 'front_dropoff_location' : 'front_avail_dropoff_locations');?><?php echo $pjSbsIs11 ? '' : ':';?></label>
+<label class="pjSbsLocationLabel pjSbsLocation-to" style="display:<?php echo $traveling == 'from' ? 'none' : '';?>;"><?php __($pjSbsIs11 ? 'front_pickup_location' : 'front_avail_pickup_locations');?><?php echo $pjSbsIs11 ? '' : ':';?></label>	
+<?php if ($pjSbsIs11) { ?><div class="pjSbs11-fld"><i class="pjSbs11-ico pjSbs11-ico-pin"></i><?php } ?>
 <select id="pjSbsDropoffId_<?php echo $index;?>" name="dropoff_id" class="form-control required" data-msg-required="<?php __('front_required_field');?>">
 	<option value="">-- <?php __('front_choose'); ?>--</option>
 	<?php
@@ -17,4 +19,5 @@ $index = $controller->_get->toInt('index');
 	} 
 	?>
 </select>
+<?php if ($pjSbsIs11) { ?></div><?php } ?>
 <div class="help-block with-errors"><ul class="list-unstyled"></ul></div>

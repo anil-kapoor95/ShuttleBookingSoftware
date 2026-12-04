@@ -262,6 +262,12 @@ $bodies = __('error_bodies', true);
 									</div>
 									<?php
 								}
+								else
+								{
+									?>
+									<p class="m-b-md"><img src="<?php echo PJ_INSTALL_URL;?>app/web/img/backend/no-image.png" alt="" class="pj-scale"></p>
+									<?php
+								}
 								?>
 	                    		<div class="fileinput fileinput-new" data-provides="fileinput">
 									<span class="btn btn-primary btn-outline btn-file">

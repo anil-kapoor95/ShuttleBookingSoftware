@@ -120,6 +120,16 @@
 			
 			self.$container = pjQ.$(self.container);
 			pjQ.$("html").attr('dir',self.opts.direction);
+			if (self.opts.theme === 'theme11') {
+				pjQ.$(document).on('ajaxSend.sbs11 ajaxStop.sbs11', function (e, xhr, settings) {
+					if (e.type === 'ajaxSend') {
+						if (!settings || !settings.url || settings.url.indexOf('controller=pjFront') === -1 || settings.url.indexOf('pjActionCaptcha') !== -1 || settings.url.indexOf('pjActionGetPrices') !== -1) { return; }
+						if (!self.$container.children('.pjSbs11-loader').length) { self.$container.append('<div class="pjSbs11-loader"><span></span></div>'); }
+					} else {
+						self.$container.children('.pjSbs11-loader').remove();
+					}
+				});
+			}
 			this.$container.on("change.sbs", ".pjSbsMenu", function (e) {
 				if (e && e.preventDefault) {
 					e.preventDefault();
@@ -214,6 +224,7 @@
 				params.index = self.opts.index;
 				params.location_id = pjQ.$(this).val();
 				params.traveling = pjQ.$('input[name="traveling"]:checked').val();
+				params.theme = self.opts.theme;
 				if(self.opts.session_id != '')
 				{
 					params.session_id = self.opts.session_id;
@@ -254,6 +265,13 @@
 					pjQ.$('.pjSbsAvailbleTime').removeClass('hour-booked').addClass('hour-available');
 				}
 				pjQ.$(this).parent().removeClass('hour-available').addClass('hour-booked');
+				var $sbs11Card = pjQ.$(this).closest('.pjSbs11-card');
+				if ($sbs11Card.length) {
+					$sbs11Card.closest('.pjSbs11-grid').find('.pjSbs11-card').not($sbs11Card).removeClass('pjSbs11-has pjSbs11-open').find('.pjSbs11-trig-txt').each(function () {
+						pjQ.$(this).text(pjQ.$(this).attr('data-default'));
+					});
+					$sbs11Card.addClass('pjSbs11-has').removeClass('pjSbs11-open').find('.pjSbs11-trig-txt').text(pjQ.$(this).text());
+				}
 				
 				params.index = self.opts.index;
 				params.is_return = is_return;
@@ -362,6 +380,13 @@
 				pjQ.$('#pjCssForgotModal').modal('hide');
 				pjQ.$('#pjCssLoginModal').modal('show');
 				return false;
+			}).on("click.sbs", ".pjSbs11-pill", function () {
+				var $p = pjQ.$(this);
+				$p.addClass("on").siblings().removeClass("on");
+				var $sel = pjQ.$(this).closest(".pjSbs11-fg").find("select[name='payment_method']");
+				$sel.val($p.attr("data-val")).trigger("change");
+				if (pjQ.$.fn.valid) { $sel.valid(); }
+				return false;
 			}).on("change.sbs", "select[name='payment_method']", function () {
 				self.$container.find(".pjSbsCcWrap").hide();
 				self.$container.find(".pjSbsBankWrap").hide();
@@ -407,6 +432,7 @@
 				params = {};
 			params.locale = this.opts.locale;
 			params.index = this.opts.index;
+			params.theme = this.opts.theme;
 			if(self.opts.session_id != '')
 			{
 				params.session_id = self.opts.session_id;
@@ -564,6 +590,7 @@
 				params = {};
 			params.locale = this.opts.locale;
 			params.index = this.opts.index;
+			params.theme = this.opts.theme;
 			if(self.opts.session_id != '')
 			{
 				params.session_id = self.opts.session_id;
@@ -626,6 +653,7 @@
 				params = {};
 			params.locale = this.opts.locale;
 			params.index = this.opts.index;
+			params.theme = this.opts.theme;
 			if(self.opts.session_id != '')
 			{
 				params.session_id = self.opts.session_id;
@@ -931,6 +959,7 @@
 				params = {};
 			params.locale = this.opts.locale;
 			params.index = this.opts.index;
+			params.theme = this.opts.theme;
 			if(self.opts.session_id != '')
 			{
 				params.session_id = self.opts.session_id;

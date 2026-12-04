@@ -87,6 +87,7 @@ pjGrid.hasDeleteMulti = <?php echo pjAuth::factory('pjAdminLocations', 'pjAction
 var myLabel = myLabel || {};
 myLabel.title = <?php x__encode('lblTitle'); ?>;
 myLabel.address = <?php x__encode('lblAddress'); ?>;
+myLabel.type = <?php x__encode('lblType'); ?>;
 myLabel.exported = <?php x__encode('lblExport'); ?>;
 myLabel.status = <?php x__encode('lblStatus'); ?>;
 myLabel.active = <?php x__encode('lblActive'); ?>;

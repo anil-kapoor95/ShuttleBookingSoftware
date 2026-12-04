@@ -1,5 +1,6 @@
 <?php
 include_once dirname(__FILE__) . '/elements/header.php';
+if($pjSbsIs11){ include dirname(__FILE__).'/theme11/pjActionSearch.php'; return; }
 $SEARCH = @$_SESSION[$controller->defaultStore]['search'];
 $months = __('months', true);
 $short_days = __('short_days', true);

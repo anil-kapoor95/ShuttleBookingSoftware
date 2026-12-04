@@ -36,6 +36,13 @@ class pjFrontPublic extends pjFront
 					$this->_unset('search');
 				}
 				$this->_set("search", $this->_post->raw());
+				foreach(array('line_id', 'time', 'duration', 'return_line_id', 'return_time', 'return_duration') as $sbs_key)
+				{
+					if($this->_is($sbs_key))
+					{
+						$this->_unset($sbs_key);
+					}
+				}
 				pjAppController::jsonResponse(array('status' => 'OK', 'code' => 200));
 			}else{
 				$pjLocationModel = pjLocationModel::factory();

@@ -123,7 +123,7 @@ class pjAdminLocations extends pjAdmin
 	
 			$column = 'title';
 			$direction = 'ASC';
-			$allowed_columns = array('title', 'address');
+			$allowed_columns = array('title', 'address', 'type');
 			if ($this->_get->toString('column') && in_array($this->_get->toString('column'), $allowed_columns) && in_array(strtoupper($this->_get->toString('direction')), array('ASC', 'DESC')))
 			{
 			    $column = $this->_get->toString('column');
@@ -140,8 +140,13 @@ class pjAdminLocations extends pjAdmin
 			    $page = $pages;
 			}
 			$data = $pjLocationModel
-			->select(" t1.id, t1.status, t2.content as title, t3.content as `address`")
+			->select(" t1.id, t1.status, t1.type, t2.content as title, t3.content as `address`")
 			->orderBy("$column $direction")->limit($rowCount, $offset)->findAll()->getData();
+			$location_types = __('location_types', true);
+			foreach ($data as $k => $v)
+			{
+				$data[$k]['type'] = isset($location_types[$v['type']]) ? stripslashes($location_types[$v['type']]) : $v['type'];
+			}
 				
 			self::jsonResponse(compact('data', 'total', 'pages', 'page', 'rowCount', 'column', 'direction'));
 		}

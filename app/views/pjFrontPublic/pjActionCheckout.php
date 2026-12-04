@@ -1,5 +1,6 @@
 <?php
 include_once dirname(__FILE__) . '/elements/header.php';
+if($pjSbsIs11){ include dirname(__FILE__).'/theme11/pjActionCheckout.php'; return; }
 $STORE = @$_SESSION[$controller->defaultStore];
 $SEARCH = @$_SESSION[$controller->defaultStore]['search'];
 $FORM = @$_SESSION[$controller->defaultForm];

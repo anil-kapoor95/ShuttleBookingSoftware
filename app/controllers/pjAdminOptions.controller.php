@@ -232,7 +232,7 @@ class pjAdminOptions extends pjAdmin
         ->where('foreign_id', $this->getForeignId())
         ->where('`key`', 'o_theme')
         ->limit(1)
-        ->modifyAll(array('value' => 'theme1|theme2|theme3|theme4|theme5|theme6|theme7|theme8|theme9|theme10::' . $this->_post->toString('theme')));
+        ->modifyAll(array('value' => 'theme1|theme2|theme3|theme4|theme5|theme6|theme7|theme8|theme9|theme10|theme11::' . $this->_post->toString('theme')));
         
         self::jsonResponse(array('status' => 'OK', 'code' => 200, 'text' => 'Theme has been changed.'));
     }
@@ -361,6 +361,40 @@ class pjAdminOptions extends pjAdmin
         }
         
         self::jsonResponse(array('status' => 'OK', 'code' => 200, 'text' => 'Notification has been updated.'));
+    }
+    
+    public function pjActionSaveDesign()
+    {
+        $this->setAjax(true);
+        $this->checkLogin();
+        
+        if (!$this->isXHR())
+        {
+            self::jsonResponse(array('status' => 'ERR', 'code' => 100, 'text' => 'Missing headers.'));
+        }
+        
+        if (!self::isPost() || !$this->isAdmin())
+        {
+            self::jsonResponse(array('status' => 'ERR', 'code' => 101, 'text' => 'HTTP method not allowed.'));
+        }
+        
+        $post_arr = $this->_post->raw();
+        if (!isset($post_arr['design']) || !is_array($post_arr['design']))
+        {
+            self::jsonResponse(array('status' => 'ERR', 'code' => 102, 'text' => 'Missing, empty or invalid parameters.'));
+        }
+        
+        $design = pjTheme11::normalize($post_arr['design']);
+        $pjOptionModel = pjOptionModel::factory();
+        $exists = $pjOptionModel->where('foreign_id', $this->getForeignId())->where('`key`', 'o_theme11_design')->findCount()->getData();
+        if ($exists)
+        {
+            $pjOptionModel->reset()->where('foreign_id', $this->getForeignId())->where('`key`', 'o_theme11_design')->limit(1)->modifyAll(array('value' => json_encode($design)));
+        } else {
+            $pjOptionModel->reset()->setAttributes(array('foreign_id' => $this->getForeignId(), 'key' => 'o_theme11_design', 'tab_id' => 99, 'value' => json_encode($design), 'type' => 'string', 'is_visible' => 0))->insert();
+        }
+        
+        self::jsonResponse(array('status' => 'OK', 'code' => 200, 'text' => 'Design has been saved.'));
     }
 }
 ?>

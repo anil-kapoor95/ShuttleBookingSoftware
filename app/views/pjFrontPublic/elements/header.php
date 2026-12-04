@@ -1,4 +1,45 @@
+<?php
+$pjSbsIs11 = ($controller->_get->check('theme') ? $controller->_get->toString('theme') : (isset($tpl['option_arr']['o_theme']) ? $tpl['option_arr']['o_theme'] : '')) === 'theme11';
+if ($pjSbsIs11)
+{
+	$pjSbs11_action = $controller->_get->toString('action');
+	$pjSbs11_n = 1;
+	switch ($pjSbs11_action)
+	{
+		case 'pjActionLines': $pjSbs11_n = 2; break;
+		case 'pjActionCheckout': $pjSbs11_n = 3; break;
+		case 'pjActionPreview':
+		case 'pjActionGetPaymentForm': $pjSbs11_n = 4; break;
+	}
+	$pjSbs11_steps = array(
+		'loadSearch' => __('front_step_airport', true),
+		'loadLines' => __('front_step_vehicle', true),
+		'loadCheckout' => __('front_checkout', true),
+		'loadPreview' => __('front_confirm', true)
+	);
+}
+?>
 <div class="pjSbs-head">
+	<?php
+	if ($pjSbsIs11)
+	{
+		$pjSbs11_i = 0;
+		?>
+		<ol class="pjSbs11-steps">
+			<?php
+			foreach ($pjSbs11_steps as $pjSbs11_load => $pjSbs11_title)
+			{
+				$pjSbs11_i++;
+				$pjSbs11_cls = $pjSbs11_i < $pjSbs11_n ? 'done' : ($pjSbs11_i == $pjSbs11_n ? 'on' : 'off');
+				?>
+				<li class="pjSbs11-step <?php echo $pjSbs11_cls;?><?php echo $pjSbs11_cls == 'done' ? ' pjSbsStepLink' : NULL;?>"<?php echo $pjSbs11_cls == 'done' ? ' data-load="' . $pjSbs11_load . '"' : NULL;?>><b><?php echo $pjSbs11_cls == 'done' ? '&#10003;' : $pjSbs11_i;?></b><em><?php echo pjSanitize::html($pjSbs11_title);?></em></li>
+				<?php
+			}
+			?>
+		</ol>
+		<?php
+	}
+	?>
 	<div class="row">
 		<div class="col-sm-4 col-xs-8">
 			<select class="form-control pjSbsMenu">
