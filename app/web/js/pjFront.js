@@ -120,6 +120,21 @@
 			
 			self.$container = pjQ.$(self.container);
 			pjQ.$("html").attr('dir',self.opts.direction);
+			// Every request to this script carries the session id (needed when the form is embedded on another domain,
+			// where cookies are not sent) and the "Hide language" flag of the Install Code.
+			pjQ.$.ajaxPrefilter(function (o) {
+				if (!o || !o.url || o.url.indexOf(self.opts.folder) !== 0 || o.url.indexOf('controller=pjFront') === -1) {
+					return;
+				}
+				var dataStr = typeof o.data === 'string' ? o.data : (o.data ? pjQ.$.param(o.data) : ''),
+					glue = function (u) { return u.indexOf('?') > -1 ? '&' : '?'; };
+				if (self.opts.session_id && !/[?&]session_id=[^&]/.test(o.url) && !/(^|&)session_id=[^&]/.test(dataStr)) {
+					o.url += glue(o.url) + 'session_id=' + encodeURIComponent(self.opts.session_id);
+				}
+				if (parseInt(self.opts.hide, 10) === 1 && !/[?&]hide=/.test(o.url) && !/(^|&)hide=/.test(dataStr)) {
+					o.url += glue(o.url) + 'hide=1';
+				}
+			});
 			if (self.opts.theme === 'theme11') {
 				pjQ.$(document).on('ajaxSend.sbs11 ajaxStop.sbs11', function (e, xhr, settings) {
 					if (e.type === 'ajaxSend') {
@@ -186,6 +201,30 @@
 				}).fail(function () {
 					self.enableButtons.call(self);
 				});
+				return false;
+			}).on("click.sbs", ".pjSbsVoucherApply", function (e) {
+				if (e && e.preventDefault) { e.preventDefault(); }
+				self.applyVoucher.call(self);
+			}).on("keydown.sbs", ".pjSbsVoucherInput", function (e) {
+				if (e.which == 13) {
+					e.preventDefault();
+					self.applyVoucher.call(self);
+				}
+			}).on("input.sbs", ".pjSbsVoucherInput", function () {
+				var $m = pjQ.$(this).closest(".pjSbsVoucher").find(".pjSbsVoucherMsg");
+				$m.removeClass("pjSbsVoucherMsg-err pjSbsVoucherMsg-ok").text("");
+			}).on("click.sbs", ".pjSbsVoucherRemove", function (e) {
+				if (e && e.preventDefault) { e.preventDefault(); }
+				if (self.voucherBusy) { return; }
+				self.voucherBusy = true;
+				pjQ.$(this).prop("disabled", true);
+				pjQ.$.post(self.voucherUrl.call(self, "pjActionRemoveVoucher"), {}).done(function () {
+					self.refreshVoucher.call(self);
+				}).fail(function () {
+					self.voucherBusy = false;
+				});
+			}).on("click.sbs", ".pjSbs11-switch", function (e) {
+				pjQ.$(".pjSbs-action-radio:not(.active)").first().trigger("click");
 				return false;
 			}).on("click.sbs", ".pjSbs-action-radio", function (e) {
 				if (e && e.preventDefault) {
@@ -332,6 +371,12 @@
 					
 				});
 				return false;
+			}).on('click.lbs', '.pjSbsBtnRetryPayment', function(e){
+				if (e && e.preventDefault) {
+					e.preventDefault();
+				}
+				self.getPaymentForm.call(self, {booking_id: pjQ.$(this).attr('data-booking'), payment: pjQ.$(this).attr('data-payment')});
+				return false;
 			}).on('click.lbs', '.pjSbsBtnStartOver', function(e){
 				if (e && e.preventDefault) {
 					e.preventDefault();
@@ -426,6 +471,29 @@
 				pjQ.$('#pjSbsPriceLabel_' + service_id).show();
 			});
 		},
+		msg: function (key, fallback) {
+			var m = this.opts.messages || {};
+			return m[key] ? m[key] : fallback;
+		},
+		isView: function (data) {
+			return typeof data === 'string' && data.indexOf('pjSbs-body') > -1;
+		},
+		showError: function (text, retry) {
+			var self = this,
+				$box = pjQ.$('<div class="alert alert-danger pjSbsFetchError" role="alert" style="margin:16px 0;"></div>');
+			$box.append(pjQ.$('<p style="margin:0;"></p>').text(text));
+			if (retry) {
+				pjQ.$('<button type="button" class="btn btn-primary" style="margin-top:12px;"></button>').text(self.msg('retry', 'Try again')).on('click', function () {
+					retry.call(self);
+				}).appendTo($box);
+			}
+			self.$container.empty().append($box);
+		},
+		showNotice: function (text) {
+			var $body = this.$container.find('.pjSbs-body').first();
+			this.$container.find('.pjSbsNotice').remove();
+			pjQ.$('<div class="alert alert-warning pjSbsNotice" role="alert"></div>').text(text).prependTo($body.length ? $body : this.$container);
+		},
 		loadSearch: function () {
 			var self = this,
 				index = this.opts.index,
@@ -438,10 +506,18 @@
 				params.session_id = self.opts.session_id;
 			}
 			pjQ.$.get([this.opts.folder, "index.php?controller=pjFrontPublic&action=pjActionSearch"].join(""), params).done(function (data) {
+				if (!self.isView(data)) {
+					self.showError(self.msg('network', 'A network or server error occurred. Please try again.'), self.loadSearch);
+					return;
+				}
 				self.$container.html(data);
+				if (self.notice) {
+					self.showNotice(self.notice);
+					self.notice = null;
+				}
 				self.bindSearch.call(self);
 			}).fail(function () {
-				
+				self.showError(self.msg('network', 'A network or server error occurred. Please try again.'), self.loadSearch);
 			});
 		},
 		bindSearch: function(){
@@ -578,6 +654,7 @@
 							}
 						}).fail(function () {
 							self.enableButtons.call(self);
+							self.showNotice(self.msg('network', 'A network or server error occurred. Please try again.'));
 						});
 						return false;
 					}
@@ -597,10 +674,14 @@
 			}
 			pjQ.$.get([this.opts.folder, "index.php?controller=pjFrontPublic&action=pjActionLines"].join(""), params).done(function (data) {
 				if (data.code != undefined && data.status == 'ERR') {
+					// the search is not in the session any more: go back to step 1 and say why
+					self.notice = data.text ? data.text : self.msg('session', 'Your search session has expired. Please search again.');
 					if (!hashBang("#!/loadSearch")) 
 					{
 						self.loadSearch.call(self);
 					}
+				}else if (!self.isView(data)) {
+					self.showError(self.msg('vehicles', 'We could not load the available vehicles. Please try again.'), self.loadLines);
 				}else{
 					self.$container.html(data);
 					self.bindLines.call(self);
@@ -609,7 +690,7 @@
 				    }, 500);
 				}
 			}).fail(function () {
-				
+				self.showError(self.msg('vehicles', 'We could not load the available vehicles. Please try again.'), self.loadLines);
 			});
 		},
 		bindLines: function(){
@@ -647,6 +728,51 @@
 				});
 			}
 		},
+		voucherUrl: function (action) {
+			var u = [this.opts.folder, "index.php?controller=pjFrontPublic&action=", action, "&index=", this.opts.index, "&locale=", this.opts.locale, "&theme=", this.opts.theme || ""];
+			if (this.opts.session_id != '') { u.push("&session_id=", this.opts.session_id); }
+			return u.join("");
+		},
+		showVoucherMsg: function (text, type) {
+			var $m = pjQ.$("#pjSbsVoucher_" + this.opts.index).find(".pjSbsVoucherMsg");
+			$m.removeClass("pjSbsVoucherMsg-err pjSbsVoucherMsg-ok").addClass(type === "ok" ? "pjSbsVoucherMsg-ok" : "pjSbsVoucherMsg-err").text(text || "");
+		},
+		// re-render the voucher box and the price breakdown from the server
+		refreshVoucher: function (msg) {
+			var self = this;
+			var $box = pjQ.$("#pjSbsPriceBox_" + self.opts.index);
+			pjQ.$.get(self.voucherUrl.call(self, "pjActionVoucherPanel")).done(function (html) {
+				self.voucherBusy = false;
+				if (typeof html === "string" && $box.length) {
+					$box.html(html);
+					if (msg) { self.showVoucherMsg.call(self, msg, "err"); }
+				}
+			}).fail(function () {
+				self.voucherBusy = false;
+			});
+		},
+		applyVoucher: function () {
+			var self = this;
+			if (self.voucherBusy) { return; }
+			var $v = pjQ.$("#pjSbsVoucher_" + self.opts.index);
+			var $inp = $v.find(".pjSbsVoucherInput");
+			if (!$inp.length) { return; }
+			self.voucherBusy = true;
+			$v.find(".pjSbsVoucherApply").prop("disabled", true);
+			var email = pjQ.$("#pjSbsCheckoutForm_" + self.opts.index).find("input[name='c_email']").val() || "";
+			pjQ.$.post(self.voucherUrl.call(self, "pjActionApplyVoucher"), {code: $inp.val(), email: email}).done(function (data) {
+				if (data.status == "OK") {
+					self.refreshVoucher.call(self);
+				} else {
+					self.voucherBusy = false;
+					$v.find(".pjSbsVoucherApply").prop("disabled", false);
+					self.showVoucherMsg.call(self, data.text, "err");
+				}
+			}).fail(function () {
+				self.voucherBusy = false;
+				$v.find(".pjSbsVoucherApply").prop("disabled", false);
+			});
+		},
 		loadCheckout: function () {
 			var self = this,
 				index = this.opts.index,
@@ -664,6 +790,8 @@
 					{
 						self.loadLines.call(self);
 					}
+				}else if (!self.isView(data)) {
+					self.showError(self.msg('network', 'A network or server error occurred. Please try again.'), self.loadCheckout);
 				}else{
 					self.$container.html(data);
 					self.bindCheckout.call(self);
@@ -672,7 +800,7 @@
 				    }, 500);
 				}
 			}).fail(function () {
-				
+				self.showError(self.msg('network', 'A network or server error occurred. Please try again.'), self.loadCheckout);
 			});
 		},
 		calcPrices: function(){
@@ -860,7 +988,25 @@
 					submitHandler: function (form) {
 						self.disableButtons.call(self);
 						var $form = pjQ.$(form);
+						var $vi = pjQ.$("#pjSbsVoucher_" + self.opts.index).find(".pjSbsVoucherInput");
+						if ($vi.length && pjQ.$.trim($vi.val()) !== "") {
+							// a code was typed but never applied
+							self.showVoucherMsg.call(self, pjQ.$("#pjSbsVoucher_" + self.opts.index).attr("data-unapplied"), "err");
+							$vi.focus();
+							self.enableButtons.call(self);
+							return false;
+						}
 						pjQ.$.post([self.opts.folder, "index.php?controller=pjFrontPublic&action=pjActionCheckout", "&session_id=", self.opts.session_id].join(""), $form.serialize()).done(function (data) {
+							if (data.status == "ERR" && data.code == 121) {
+								self.enableButtons.call(self);
+								self.refreshVoucher.call(self, data.text);
+								return;
+							}
+							if (data.status == "ERR" && (data.code == 122 || data.code == 110) && data.text) {
+								self.enableButtons.call(self);
+								self.showNotice.call(self, data.text);
+								return;
+							}
 							if (data.status == "OK") {
 								if (!hashBang("#!/loadPreview")) 
 								{
@@ -970,6 +1116,8 @@
 					{
 						self.loadLines.call(self);
 					}
+				}else if (!self.isView(data)) {
+					self.showError(self.msg('network', 'A network or server error occurred. Please try again.'), self.loadPreview);
 				}else{
 					self.$container.html(data);
 					self.bindPreview.call(self);
@@ -978,7 +1126,7 @@
 				    }, 500);
 				}
 			}).fail(function () {
-				
+				self.showError(self.msg('network', 'A network or server error occurred. Please try again.'), self.loadPreview);
 			});
 		},
 		bindPreview: function(){
@@ -997,6 +1145,13 @@
 								self.getPaymentForm.call(self, data);
 							} else if (data.code == "119") {
 								self.enableButtons.call(self);
+								if (data.text) { self.showNotice.call(self, data.text); }
+							} else if (data.code == "121") {
+								// the voucher stopped being valid: back to the details step, message shown in the voucher box
+								if (!hashBang("#!/loadCheckout")) 
+								{
+									self.loadCheckout.call(self);
+								}
 							}
 						}).fail(function () {
 							self.enableButtons.call(self);

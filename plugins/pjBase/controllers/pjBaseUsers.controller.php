@@ -126,6 +126,37 @@ class pjBaseUsers extends pjBase
 		exit;
 	}
 	
+	/**
+	 * Cleans name / e-mail / phone (zero-width characters, surrounding whitespace) and checks them on the server.
+	 * Returns the cleaned post, or FALSE (name or e-mail empty / only spaces, bad e-mail, bad phone, blank new password).
+	 */
+	private function userClean($post)
+	{
+		foreach (array('name', 'email', 'phone') as $k)
+		{
+			if (isset($post[$k]))
+			{
+				if (is_array($post[$k])) { return false; }
+				$raw_k = $post[$k];
+				$post[$k] = pjAppController::cleanText($post[$k]);
+				if ($post[$k] === '' && $raw_k !== '') { return false; }
+			}
+		}
+		if (!isset($post['name']) || $post['name'] === '' || !isset($post['email']) || !filter_var($post['email'], FILTER_VALIDATE_EMAIL))
+		{
+			return false;
+		}
+		if (isset($post['phone']) && $post['phone'] !== '' && !pjAppController::isValidPhone($post['phone']))
+		{
+			return false;
+		}
+		if (isset($post['password']) && is_string($post['password']) && $post['password'] !== '' && trim($post['password']) === '')
+		{
+			return false;
+		}
+		return $post;
+	}
+	
 	public function pjActionCreate()
 	{
 		$this->checkLogin();
@@ -141,7 +172,12 @@ class pjBaseUsers extends pjBase
 			$data['status'] = $this->_post->check('status') ? 'T': 'F';
 			$data['role_id'] = $this->_post->toInt('role_id');
 
-			$response = pjAuth::init(array_merge($this->_post->raw(),$data))->createUser();
+			$clean = $this->userClean($this->_post->raw());
+			if ($clean === false)
+			{
+				pjUtil::redirect($_SERVER['PHP_SELF'] . "?controller=pjBaseUsers&action=pjActionIndex&err=PU04");
+			}
+			$response = pjAuth::init(array_merge($clean,$data))->createUser();
 			pjUtil::redirect($_SERVER['PHP_SELF'] . "?controller=pjBaseUsers&action=pjActionIndex&err=" . $response['code']);
 		}
 		if (self::isGet())
@@ -163,7 +199,11 @@ class pjBaseUsers extends pjBase
 		
 		if (self::isPost() && $this->_post->toInt('user_update') && $this->_post->toInt('id'))
 		{
-		    $post = $this->_post->raw();
+		    $post = $this->userClean($this->_post->raw());
+			if ($post === false)
+			{
+				pjUtil::redirect(PJ_INSTALL_URL . "index.php?controller=pjBaseUsers&action=pjActionIndex&err=PU04");
+			}
 			$data = array();
 			$data['id'] = $this->_post->toInt('id');
 			if ($has_revert)
@@ -227,14 +267,19 @@ class pjBaseUsers extends pjBase
 	            $data['status'] = $this->_post->check('status') ? 'T' : 'F';
 	        }
 	        $data['ip'] = pjUtil::getClientIp();
-	        $data['email'] = $this->_post->toString('email');
+	        $clean = $this->userClean($this->_post->raw());
+	        if ($clean === false)
+	        {
+	            pjUtil::redirect(PJ_INSTALL_URL . "index.php?controller=pjBaseUsers&action=pjActionProfile&err=PU04");
+	        }
+	        $data['email'] = $clean['email'];
 	        if ($this->_post->has('password') && !$this->_post->isEmpty('password'))
 	        {
 	            $data['password'] = $this->_post->toString('password');
 	            $data['pswd_modified'] = ':NOW()';
 	        }
-	        $data['name'] = $this->_post->toString('name');
-	        $data['phone'] = $this->_post->toString('phone') ?: ':NULL';
+	        $data['name'] = $clean['name'];
+	        $data['phone'] = !empty($clean['phone']) ? $clean['phone'] : ':NULL';
 	        
 	        $response = pjAuth::init($data)->updateUser();
 	        pjUtil::redirect(PJ_INSTALL_URL . "index.php?controller=pjBaseUsers&action=pjActionProfile&err=" . $response['code']);

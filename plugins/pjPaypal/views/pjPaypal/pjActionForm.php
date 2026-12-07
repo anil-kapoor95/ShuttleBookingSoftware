@@ -1,4 +1,13 @@
 <?php
+if (empty($tpl['arr']['merchant_email']))
+{
+	/* no PayPal account (business e-mail) set for the current mode: do not send the customer to a PayPal error page */
+	error_log('pjPaypal: merchant e-mail is empty for ' . ((int) $tpl['arr']['is_test_mode'] === 1 ? 'sandbox' : 'live') . ' mode');
+	?><!--PJ_PAY_ERROR--><p class="text-danger text-center pjSbsPayError"><?php __('front_err_payment'); ?></p><?php
+	return;
+}
+?>
+<?php
 $url = (int) $tpl['arr']['is_test_mode'] === 1 
 	? 'https://www.sandbox.paypal.com/cgi-bin/webscr' 
 	: 'https://www.paypal.com/cgi-bin/webscr';

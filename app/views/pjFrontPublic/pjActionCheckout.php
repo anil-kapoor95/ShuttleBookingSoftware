@@ -500,43 +500,8 @@ $index = $controller->_get->toInt('index');
 					<?php
 				}
 				
-				$subtotal = $tpl['price_arr']['sub_total'];
-				$tax = $tpl['price_arr']['tax'];
-				$total = $tpl['price_arr']['total'];
-				$deposit = $tpl['price_arr']['deposit'];
-				if(isset($SEARCH['has_return']))
-				{
-					$subtotal += $tpl['return_price_arr']['sub_total'];
-					$tax += $tpl['return_price_arr']['tax'];
-					$total += $tpl['return_price_arr']['total'];
-					$deposit += $tpl['return_price_arr']['deposit'];
-				}
 				?>
-				<div class="pjSbs-subtotal">
-					<p>
-						<span><?php __('front_subtotal');?>:</span>
-				
-						<span><?php echo pjCurrency::formatPrice($subtotal);?></span>
-					</p>
-				
-					<p>
-						<span><?php __('front_tax');?>:</span>
-				
-						<span><?php echo pjCurrency::formatPrice($tax);?></span>
-					</p>
-				
-					<p>
-						<span><?php __('front_total');?>:</span>
-				
-						<span><?php echo pjCurrency::formatPrice($total);?></span>
-					</p>
-				
-					<p>
-						<span><?php __('front_deposit_required');?>:</span>
-				
-						<span><?php echo pjCurrency::formatPrice($deposit);?></span>
-					</p>
-				</div><!-- /.pjSbs-subtotal -->					
+				<div class="pjSbsPriceBox" id="pjSbsPriceBox_<?php echo $index;?>"><?php include dirname(__FILE__) . '/elements/pricebox.php'; ?></div>					
 			</div><!-- /.col-sm-6 -->
 		</div><!-- /.row -->
 

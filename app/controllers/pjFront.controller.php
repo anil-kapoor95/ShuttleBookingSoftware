@@ -25,7 +25,9 @@ class pjFront extends pjAppController
 	
 	public function afterFilter()
 	{
-	    if (!$this->_get->check('hide') || ($this->_get->check('hide') && $this->_get->toInt('hide') !== 1) &&
+	    // Install Code "Hide language": the language list is not even loaded when hide=1 (the flag is sent with every request)
+	    $hide_language = $this->_get->check('hide') && $this->_get->toInt('hide') === 1;
+	    if (!$hide_language &&
 	        in_array($this->_get->toString('action'), array('pjActionSearch', 'pjActionLines', 'pjActionCheckout', 'pjActionPreview', 'pjActionGetPaymentForm')))
 	    {
 	        $locale_arr = pjLocaleModel::factory()->select('t1.*, t2.file, t2.title')

@@ -22,20 +22,59 @@ class pjFrontPublic extends pjFront
 		{
 		    if($this->_post->check('sbs_search'))
 			{
-			    if($this->_post->check('has_return'))
-				{
-				    $booking_date = pjDateTime::formatDate($this->_post->toString('booking_date'), $this->option_arr['o_date_format']);
-				    $return_date = pjUtil::formatDate($this->_post->toString('return_date'), $this->option_arr['o_date_format']);
-					if($booking_date > $return_date)
-					{
-						self::jsonResponse(array('status' => 'ERR', 'code' => 100, 'text' => __('front_invalid_date_msg', true)));
-					}
-				}
+			    /* validate and whitelist the search; nothing else from the browser reaches the session */
+			    $raw = $this->_post->raw();
+			    $S = array('sbs_search' => 1);
+			    $S['traveling'] = (isset($raw['traveling']) && $raw['traveling'] === 'to') ? 'to' : 'from';
+			    $S['location_id'] = isset($raw['location_id']) ? (int) $raw['location_id'] : 0;
+			    $S['dropoff_id'] = isset($raw['dropoff_id']) ? (int) $raw['dropoff_id'] : 0;
+			    $S['distance'] = isset($raw['distance']) ? max(0, (int) $raw['distance']) : 0;
+			    $pax = isset($raw['passengers']) ? trim((string) $raw['passengers']) : '';
+			    if (!preg_match('/^\d{1,3}$/', $pax) || (int) $pax < 1)
+			    {
+			        self::jsonResponse(array('status' => 'ERR', 'code' => 100, 'text' => __('front_err_passengers', true)));
+			    }
+			    $S['passengers'] = (int) $pax;
+			    if ($S['location_id'] <= 0 || $S['dropoff_id'] <= 0 || $S['location_id'] == $S['dropoff_id'])
+			    {
+			        self::jsonResponse(array('status' => 'ERR', 'code' => 100, 'text' => __('front_err_search_invalid', true)));
+			    }
+			    $booking_date = $this->strictDate(isset($raw['booking_date']) ? $raw['booking_date'] : '');
+			    if ($booking_date === false)
+			    {
+			        self::jsonResponse(array('status' => 'ERR', 'code' => 100, 'text' => __('front_err_date_invalid', true)));
+			    }
+			    if ($booking_date < date('Y-m-d', strtotime('-1 day')))
+			    {
+			        self::jsonResponse(array('status' => 'ERR', 'code' => 100, 'text' => __('front_err_date_past', true)));
+			    }
+			    $S['booking_date'] = trim($raw['booking_date']);
+			    if (isset($raw['has_return']))
+			    {
+			        $return_date = $this->strictDate(isset($raw['return_date']) ? $raw['return_date'] : '');
+			        if ($return_date === false)
+			        {
+			            self::jsonResponse(array('status' => 'ERR', 'code' => 100, 'text' => __('front_err_date_invalid', true)));
+			        }
+			        if ($booking_date > $return_date)
+			        {
+			            self::jsonResponse(array('status' => 'ERR', 'code' => 100, 'text' => __('front_invalid_date_msg', true)));
+			        }
+			        $S['has_return'] = 1;
+			        $S['return_date'] = trim($raw['return_date']);
+			    }
 				if($this->_is('search'))
 				{
 					$this->_unset('search');
 				}
-				$this->_set("search", $this->_post->raw());
+				$this->_set("search", $S);
+				/* a new search starts a new booking: no customer details or voucher from an earlier attempt are carried over */
+				$this->_unset('voucher');
+				$this->_unset('voucher_flash');
+				if (isset($_SESSION[$this->defaultForm]))
+				{
+					unset($_SESSION[$this->defaultForm]);
+				}
 				foreach(array('line_id', 'time', 'duration', 'return_line_id', 'return_time', 'return_duration') as $sbs_key)
 				{
 					if($this->_is($sbs_key))
@@ -233,13 +272,80 @@ class pjFrontPublic extends pjFront
 			{
 				if($this->_post->check('sbs_checkout'))
 				{
-				    if ((int) $this->option_arr['o_bf_include_captcha'] === 3 && $this->option_arr['o_captcha_type_front'] == 'system' && (!$this->_post->check('captcha') || ($this->_post->check('captcha') && $this->_post->isEmpty('captcha')) ||
+				    if ((int) $this->option_arr['o_bf_include_captcha'] === 3 && $this->option_arr['o_captcha_type_front'] == 'system' && ((isset($_SESSION[$this->defaultCaptcha . '_tries']) && (int) $_SESSION[$this->defaultCaptcha . '_tries'] >= 10) || !$this->_post->check('captcha') || ($this->_post->check('captcha') && $this->_post->isEmpty('captcha')) ||
 				        !pjCaptcha::validate($this->_post->toString('captcha'), $_SESSION[$this->defaultCaptcha]) ))
 					{
+						$_SESSION[$this->defaultCaptcha . '_tries'] = (isset($_SESSION[$this->defaultCaptcha . '_tries']) ? (int) $_SESSION[$this->defaultCaptcha . '_tries'] : 0) + 1;
 						pjAppController::jsonResponse(array('status' => 'ERR', 'code' => 110));
 					}
 					
-					$_SESSION[$this->defaultForm] = $this->_post->raw();
+					/* server-side validation of the details form (the browser check can be bypassed) */
+					$F = $this->_post->raw();
+					$req = array('c_title' => 'title', 'c_fname' => 'fname', 'c_lname' => 'lname', 'c_phone' => 'phone', 'c_email' => 'email',
+						'c_company' => 'company', 'c_address' => 'address', 'c_city' => 'city', 'c_state' => 'state', 'c_zip' => 'zip',
+						'c_country' => 'country', 'c_airline_company' => 'airline_company', 'c_flight_number' => 'flight_number',
+						'c_flight_time' => 'flight_time', 'c_terminal' => 'terminal', 'c_notes' => 'notes');
+					$bad = false;
+					foreach ($req as $fk => $ok)
+					{
+						if (isset($F[$fk]) && !is_array($F[$fk]))
+						{
+							$F[$fk] = pjAppController::cleanText($F[$fk]);
+							if (strlen($F[$fk]) > ($fk == 'c_notes' ? 2000 : 255))
+							{
+								$bad = true;
+							}
+						}
+						elseif (isset($F[$fk]))
+						{
+							$bad = true;
+						}
+						if (isset($this->option_arr['o_bf_include_' . $ok]) && (int) $this->option_arr['o_bf_include_' . $ok] === 3 && (!isset($F[$fk]) || $F[$fk] === ''))
+						{
+							$bad = true;
+						}
+					}
+					if (!empty($F['c_email']) && !filter_var($F['c_email'], FILTER_VALIDATE_EMAIL))
+					{
+						$bad = true;
+					}
+					if (!empty($F['c_phone']) && !pjAppController::isValidPhone($F['c_phone']))
+					{
+						$bad = true;
+					}
+					if (empty($F['terms']))
+					{
+						$bad = true;
+					}
+					if (empty($F['payment_method']) || !is_string($F['payment_method']))
+					{
+						$bad = true;
+					}
+					else
+					{
+						$titles = pjObject::getPlugin('pjPayments') !== NULL ? pjPayments::getPaymentTitles($this->getForeignId(), $this->getLocaleId()) : __('payment_methods', true);
+						if (is_array($titles) && !empty($titles) && !isset($titles[$F['payment_method']]))
+						{
+							$bad = true;
+						}
+					}
+					if ($bad)
+					{
+						pjAppController::jsonResponse(array('status' => 'ERR', 'code' => 122, 'text' => __('front_err_checkout', true)));
+					}
+					$_SESSION[$this->defaultForm] = $F;
+					
+					// the e-mail is known now: the voucher must still be valid for this customer
+					$v_code = $this->_get('voucher');
+					if ($v_code)
+					{
+						$v_sum = $this->calcSummary($_SESSION[$this->defaultStore], $_SESSION[$this->defaultStore]['search'], $v_code, $this->_post->toString('c_email'));
+						if ($v_sum['voucher_status'] != 'OK')
+						{
+							$this->_unset('voucher');
+							pjAppController::jsonResponse(array('status' => 'ERR', 'code' => 121, 'text' => $v_sum['voucher_msg']));
+						}
+					}
 						
 					pjAppController::jsonResponse(array('status' => 'OK', 'code' => 200));
 				}else{
@@ -353,7 +459,14 @@ class pjFrontPublic extends pjFront
 	{
 		if ($this->isXHR())
 		{
-			$arr = pjBookingModel::factory()->find($this->_get->toInt('booking_id'))->getData();
+			$booking_id = $this->_get->toInt('booking_id');
+			$arr = pjBookingModel::factory()->find($booking_id)->getData();
+			/* only the visitor who just made the booking may open its payment form, and only while it is unpaid and not cancelled */
+			if(empty($arr) || empty($_SESSION[$this->defaultStore . '_own'][$booking_id]) || $arr['status'] == 'cancelled'
+				|| pjBookingPaymentModel::factory()->where('t1.booking_id', $booking_id)->where('t1.payment_type', 'online')->where('t1.status', 'paid')->findCount()->getData() > 0)
+			{
+				self::jsonResponse(array('status' => 'ERR', 'code' => 119, 'text' => __('front_err_selection', true)));
+			}
 	
 			if(pjObject::getPlugin('pjPayments') !== NULL)
 			{
@@ -395,6 +508,108 @@ class pjFrontPublic extends pjFront
 			
 			$this->set('arr', $arr);
 			$this->set('get', $this->_get->raw());
+		}
+	}
+	
+	/**
+	 * E-mail of the customer, when already known (checkout form or logged in client): used for the per-customer limit.
+	 */
+	private function getVoucherEmail()
+	{
+		if (isset($_SESSION[$this->defaultForm]['c_email']) && trim($_SESSION[$this->defaultForm]['c_email']) !== '')
+		{
+			return $_SESSION[$this->defaultForm]['c_email'];
+		}
+		return NULL;
+	}
+	
+	private function voucherSessionReady()
+	{
+		return isset($_SESSION[$this->defaultStore]) && count($_SESSION[$this->defaultStore]) > 0 &&
+			isset($_SESSION[$this->defaultStore]['search']) && isset($_SESSION[$this->defaultStore]['search']['location_id']) &&
+			isset($_SESSION[$this->defaultStore]['line_id']);
+	}
+	
+	/**
+	 * Apply a voucher code to the current booking (POST code). The code is only kept in the session
+	 * if the server-side validation passes; prices are always calculated again on the server.
+	 */
+	public function pjActionApplyVoucher()
+	{
+		$this->setAjax(true);
+		
+		if ($this->isXHR())
+		{
+			if (!$this->voucherSessionReady())
+			{
+				pjAppController::jsonResponse(array('status' => 'ERR', 'code' => 100, 'text' => ''));
+			}
+			$code = pjVoucherModel::normalize($this->_post->toString('code'));
+			if ($code === '')
+			{
+				pjAppController::jsonResponse(array('status' => 'ERR', 'code' => 121, 'text' => pjVoucherModel::message('empty')));
+			}
+			if (!pjVoucherModel::isValidFormat($code))
+			{
+				pjAppController::jsonResponse(array('status' => 'ERR', 'code' => 121, 'text' => pjVoucherModel::message('invalid')));
+			}
+			$applied = $this->_get('voucher');
+			if ($applied && $applied === $code)
+			{
+				pjAppController::jsonResponse(array('status' => 'ERR', 'code' => 121, 'text' => pjVoucherModel::message('applied')));
+			}
+			$STORE = $_SESSION[$this->defaultStore];
+			$SEARCH = $STORE['search'];
+			$email = $this->getVoucherEmail();
+			if ($email === NULL && $this->_post->toString('email') !== '')
+			{
+				$email = $this->_post->toString('email');
+			}
+			$summary = $this->calcSummary($STORE, $SEARCH, $code, $email);
+			if ($summary['voucher_status'] != 'OK')
+			{
+				pjAppController::jsonResponse(array('status' => 'ERR', 'code' => 121, 'text' => $summary['voucher_msg']));
+			}
+			$this->_set('voucher', $summary['voucher_code']);
+			pjAppController::jsonResponse(array(
+				'status' => 'OK',
+				'code' => 200,
+				'text' => __('front_voucher_applied', true),
+				'saved' => str_replace('%s', pjCurrency::formatPrice($summary['discount']), __('front_voucher_saved', true))
+			));
+		}
+		exit;
+	}
+	
+	public function pjActionRemoveVoucher()
+	{
+		$this->setAjax(true);
+		
+		if ($this->isXHR())
+		{
+			if (!$this->voucherSessionReady())
+			{
+				pjAppController::jsonResponse(array('status' => 'ERR', 'code' => 100, 'text' => ''));
+			}
+			$this->_unset('voucher');
+			pjAppController::jsonResponse(array('status' => 'OK', 'code' => 200, 'text' => __('front_voucher_removed', true)));
+		}
+		exit;
+	}
+	
+	/**
+	 * The voucher box + price summary, re-rendered after the voucher is applied or removed.
+	 */
+	public function pjActionVoucherPanel()
+	{
+		if ($this->isXHR())
+		{
+			if ($this->voucherSessionReady())
+			{
+				$this->pjActionLineDetails();
+			}else{
+				pjAppController::jsonResponse(array('status' => 'ERR', 'code' => 100, 'text' => ''));
+			}
 		}
 	}
 	
@@ -452,6 +667,28 @@ class pjFrontPublic extends pjFront
 			$this->set('return_price_arr', $return_price_arr);
 		}
 			
+		// price with the voucher (validated on the server every time this is shown)
+		$v_code = $this->_get('voucher');
+		$v_code = $v_code ? $v_code : NULL;
+		$v_email = $this->getVoucherEmail();
+		$summary = $this->calcSummary($STORE, $SEARCH, $v_code, $v_email);
+		$v_notice = NULL;
+		if ($v_code !== NULL && $summary['voucher_status'] != 'OK')
+		{
+			// the applied voucher is not valid any more (date, vehicle, amount ... changed): drop it and say why
+			$this->_unset('voucher');
+			$v_notice = $summary['voucher_msg'];
+			$summary = $this->calcSummary($STORE, $SEARCH, NULL, $v_email);
+		}
+		if (!empty($_SESSION[$this->defaultStore]['voucher_flash']))
+		{
+			$v_notice = $_SESSION[$this->defaultStore]['voucher_flash'];
+			unset($_SESSION[$this->defaultStore]['voucher_flash']);
+		}
+		$this->set('summary', $summary);
+		$this->set('voucher_notice', $v_notice);
+		$this->set('voucher_active', pjVoucherModel::hasActive() || $summary['voucher_status'] == 'OK');
+		
 		$this->set('from_location', $from_location);
 		$this->set('to_location', $to_location);
 		$this->set('line_detail_arr', $line_detail_arr);

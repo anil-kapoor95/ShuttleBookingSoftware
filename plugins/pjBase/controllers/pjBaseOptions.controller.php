@@ -17,6 +17,11 @@ class pjBaseOptions extends pjBase
 				if (preg_match('/value-(string|text|int|float|enum|bool|color)-(.*)/', $key) === 1)
 				{
 					list(, $type, $k) = explode("-", $key);
+					if (is_string($value) && in_array($type, array('string', 'text', 'int', 'float', 'color')) && !in_array($k, array('o_failed_login_send_sms_message', 'o_failed_login_send_email_message', 'o_secure_login_send_password_to_email_message', 'o_secure_login_send_password_to_sms_message')))
+					{
+						/* whitespace-only / invisible-character values are empty values */
+						$value = pjAppController::cleanText($value);
+					}
 					if (!empty($k))
 					{
 						$_value = ':NULL';
@@ -34,7 +39,7 @@ class pjBaseOptions extends pjBase
 									}
 									else
 									{
-										$_value = $this->_post->raw($key);
+										$_value = is_string($value) ? $value : $this->_post->raw($key);
 									}
 									break;
 								case 'int':
@@ -56,7 +61,7 @@ class pjBaseOptions extends pjBase
 					}
 				}
 			}
-			$i18n_arr = $this->_post->toI18n('i18n');
+			list($i18n_arr) = pjAppController::cleanI18n($this->_post->toI18n('i18n'), array());
 			if (!empty($i18n_arr))
 			{
 				pjBaseMultiLangModel::factory()->updateMultiLang($i18n_arr, 1, 'pjBaseOption');

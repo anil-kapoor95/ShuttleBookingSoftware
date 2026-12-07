@@ -35,6 +35,11 @@ class pjAdminOptions extends pjAdmin
                 if (preg_match('/value-(string|text|int|float|enum|bool|color)-(.*)/', $key) === 1)
                 {
                     list(, $type, $k) = explode("-", $key);
+                    if (is_string($value) && in_array($type, array('string', 'text', 'int', 'float', 'color')))
+                    {
+                        /* whitespace-only / invisible-character values are empty values */
+                        $value = pjAppController::cleanText($value);
+                    }
                     if (!empty($k))
                     {
                         $_value = ':NULL';
@@ -44,15 +49,13 @@ class pjAdminOptions extends pjAdmin
                             {
                                 case 'string':
                                 case 'text':
-                                case 'enum':
                                 case 'color':
-                                    $_value = $this->_post->toString($key);
-                                    break;
                                 case 'int':
-                                case 'bool':
-                                    $_value = $this->_post->toString($key);
-                                    break;
                                 case 'float':
+                                    $_value = is_string($value) ? $value : $this->_post->toString($key);
+                                    break;
+                                case 'enum':
+                                case 'bool':
                                     $_value = $this->_post->toString($key);
                                     break;
                             }
@@ -68,7 +71,7 @@ class pjAdminOptions extends pjAdmin
                 }
             }
             
-            $i18n_arr = $this->_post->toI18n('i18n');
+            list($i18n_arr) = pjAppController::cleanI18n($this->_post->toI18n('i18n'), array());
             if (!empty($i18n_arr))
             {
                 pjMultiLangModel::factory()->updateMultiLang($i18n_arr, $this->getForeignId(), 'pjOption', 'data');
@@ -357,7 +360,7 @@ class pjAdminOptions extends pjAdmin
             ->set('id', $this->_post->toInt('id'))
             ->modify(array('is_active' => $this->_post->toInt('is_active')));
         } elseif ($isFormSubmit) {
-            pjBaseMultiLangModel::factory()->updateMultiLang($this->_post->toArray('i18n'), $this->getForeignId(), 'pjOption');
+            pjBaseMultiLangModel::factory()->updateMultiLang(pjAppController::cleanDeep($this->_post->toArray('i18n')), $this->getForeignId(), 'pjOption');
         }
         
         self::jsonResponse(array('status' => 'OK', 'code' => 200, 'text' => 'Notification has been updated.'));

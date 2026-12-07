@@ -44,7 +44,7 @@ ob_start();
 				$disabled = '';
 				$iso_time = date('H:i', $time_ts);
 				$time_ts = strtotime($iso_date . ' ' . $iso_time);
-				if((array_key_exists($iso_time, $tpl['booked_time_arr']) && ($tpl['booked_time_arr'][$iso_time] + $cotnroller->_get->toInt('passengers') > $capacity) ) || $time_ts < time())
+				if((array_key_exists($iso_time, $tpl['booked_time_arr']) && ($tpl['booked_time_arr'][$iso_time] + $controller->_get->toInt('passengers') > $capacity) ) || $time_ts < time())
 				{
 					$disabled = ' disabled';
 				}

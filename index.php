@@ -4,10 +4,10 @@ if (!headers_sent())
 	if (isset($_GET['session_id']))
 	{
 		$session_id = trim($_GET['session_id']);
-		$pattern = '/[a-zA-Z0-9]+/';
+		$pattern = '/^[a-zA-Z0-9]{1,128}$/';
 		if (version_compare(PHP_VERSION, '5.0.0', '>='))
 		{
-			$pattern = '/[a-zA-Z0-9,-]+/';
+			$pattern = '/^[a-zA-Z0-9,-]{1,128}$/';
 		}
 		if (preg_match($pattern, $session_id))
 		{

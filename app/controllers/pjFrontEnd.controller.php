@@ -16,6 +16,8 @@ class pjFrontEnd extends pjFront
 	public function pjActionLoad()
 	{
 		$this->setAjax(false);
+		header("Cache-Control: no-cache, no-store, must-revalidate");
+		header("Pragma: no-cache");
 		$this->setLayout('pjActionFront');
 		
 		$_terms_conditions = pjMultiLangModel::factory()->select('t1.*')
@@ -34,6 +36,11 @@ class pjFrontEnd extends pjFront
 		mt_srand();
 		$index = mt_rand(1, 9999);
 		$theme = $this->_get->check('theme') ? $this->_get->toString('theme') : $this->option_arr['o_theme'];
+		if (!in_array($theme, array('theme1', 'theme2', 'theme3', 'theme4', 'theme5', 'theme6', 'theme7', 'theme8', 'theme9', 'theme10', 'theme11')))
+		{
+			// an unknown theme in the Install Code falls back to the theme selected in the admin panel
+			$theme = $this->option_arr['o_theme'];
+		}
 		$this->set('index', $index);
 		$this->set('theme', $theme);
 		
@@ -61,6 +68,8 @@ class pjFrontEnd extends pjFront
 				array('file' => 'transitions.css', 'path' => PJ_CSS_PATH)
 		);
 		header("Content-Type: text/css; charset=utf-8");
+		header("Cache-Control: no-cache, no-store, must-revalidate");
+		header("Pragma: no-cache");
 		$theme11_design = '';
 		if($theme == 'theme11')
 		{
@@ -104,6 +113,7 @@ class pjFrontEnd extends pjFront
 	    {
 	        $patterns = PJ_INSTALL_PATH . $this->getConstant('pjBase', 'PLUGIN_IMG_PATH') . 'captcha_patterns/' . $this->option_arr['o_captcha_background_front'];
 	    }
+	    $_SESSION[$this->defaultCaptcha . '_tries'] = 0;
 	    $Captcha = new pjCaptcha(PJ_INSTALL_PATH . $this->getConstant('pjBase', 'PLUGIN_WEB_PATH') . 'obj/arialbd.ttf', $this->defaultCaptcha, (int) $this->option_arr['o_captcha_length_front']);
 	    $Captcha->setImage($patterns)->setMode($this->option_arr['o_captcha_mode_front'])->init($rand);
 	    exit;
@@ -112,7 +122,9 @@ class pjFrontEnd extends pjFront
 	public function pjActionCheckCaptcha()
 	{
 	    $this->setAjax(true);
-	    if (!$this->_get->check('captcha') || !$this->_get->toString('captcha') || strtoupper($this->_get->toString('captcha')) != $_SESSION[$this->defaultCaptcha]){
+	    $tries = isset($_SESSION[$this->defaultCaptcha . '_tries']) ? (int) $_SESSION[$this->defaultCaptcha . '_tries'] : 0;
+	    if ($tries >= 10 || !$this->_get->check('captcha') || !$this->_get->toString('captcha') || !isset($_SESSION[$this->defaultCaptcha]) || strtoupper($this->_get->toString('captcha')) != $_SESSION[$this->defaultCaptcha]){
+	        $_SESSION[$this->defaultCaptcha . '_tries'] = $tries + 1;
 	        echo 'false';
 	    }else{
 	        echo 'true';
@@ -133,55 +145,28 @@ class pjFrontEnd extends pjFront
 	{
 		if($this->isXHR())
 		{
-			$time = '';
-			if($this->_get->toInt('is_return') == 1)
+			$SEARCH = isset($_SESSION[$this->defaultStore]['search']) ? $_SESSION[$this->defaultStore]['search'] : NULL;
+			$is_return = $this->_get->toInt('is_return') == 1;
+			$slot = $SEARCH ? $this->validateSlot($SEARCH, $this->_get->toInt('line_id'), $this->_get->toString('time'), $is_return) : false;
+			if($slot === false)
 			{
-				if($this->_is('return_line_id'))
+				/* the vehicle / time is not bookable for this search (tampered, past, full or too small): forget it */
+				foreach($is_return ? array('return_line_id', 'return_time', 'return_duration') : array('line_id', 'time', 'duration') as $k)
 				{
-					$this->_unset('return_line_id');
+					if($this->_is($k))
+					{
+						$this->_unset($k);
+					}
 				}
-				if($this->_get->check('line_id') && $this->_get->toInt('line_id') > 0)
-				{
-				    $this->_set('return_line_id', $this->_get->toInt('line_id'));
-				}
-				if($this->_is('return_time'))
-				{
-					$this->_unset('return_time');
-				}
-				if($this->_get->check('time') && !$this->_get->isEmpty('time'))
-				{
-				    $this->_set('return_time', $this->_get->toString('time'));
-				}
-				if($this->_get->check('duration') && $this->_get->toInt('duration') > 0)
-				{
-				    $this->_set('return_duration', $this->_get->toInt('duration'));
-				}
-				$time = date($this->option_arr['o_time_format'], strtotime($this->_get('return_time')) + ($this->_get('return_duration') * 60));
-			}else{
-				if($this->_is('line_id'))
-				{
-					$this->_unset('line_id');
-				}
-				if($this->_get->check('line_id') && $this->_get->toInt('line_id') > 0)
-				{
-				    $this->_set('line_id', $this->_get->toInt('line_id'));
-				}
-				if($this->_is('time'))
-				{
-					$this->_unset('time');
-				}
-				if($this->_get->check('time') && !$this->_get->isEmpty('time'))
-				{
-				    $this->_set('time', $this->_get->toString('time'));
-				}
-				if($this->_get->check('duration') && $this->_get->toInt('duration') > 0)
-				{
-				    $this->_set('duration', $this->_get->toInt('duration'));
-				}
-				$time = date($this->option_arr['o_time_format'], strtotime($this->_get('time')) + ($this->_get('duration') * 60));
+				pjAppController::jsonResponse(array('status' => 'ERR', 'code' => 119, 'text' => __('front_err_selection', true)));
 			}
+			$pre = $is_return ? 'return_' : '';
+			$this->_set($pre . 'line_id', $this->_get->toInt('line_id'));
+			$this->_set($pre . 'time', $this->_get->toString('time'));
+			$this->_set($pre . 'duration', $slot['duration']);
+			$time = date($this->option_arr['o_time_format'], strtotime($slot['time']) + ($slot['duration'] * 60));
 			$text = __('front_arriving_in_msg', true);
-			$text = str_replace("{LOC}", $this->_get->toString('destination'), $text);
+			$text = str_replace("{LOC}", htmlspecialchars($this->_get->toString('destination'), ENT_QUOTES, 'UTF-8'), $text);
 			$text = str_replace("{TIME}", $time, $text);
 			pjAppController::jsonResponse(array('status' => 'OK', 'code' => 200, 'text' => $text));
 		}
@@ -207,6 +192,11 @@ class pjFrontEnd extends pjFront
 				$status = 'ERR';
 				$text = __('front_select_return_time_msg', true);
 				pjAppController::jsonResponse(array('status' => $status, 'code' => $code, 'text' => $text));
+			}
+			if($this->validateSlot($SEARCH, $this->_get('line_id'), $this->_get('time'), false) === false
+				|| (isset($SEARCH['has_return']) && $this->validateSlot($SEARCH, $this->_get('return_line_id'), $this->_get('return_time'), true) === false))
+			{
+				pjAppController::jsonResponse(array('status' => 'ERR', 'code' => 119, 'text' => __('front_err_selection', true)));
 			}
 			if($this->_is('line_id') && $this->_is('time') && isset($SEARCH['has_return']) && $this->_is('return_line_id') && $this->_is('return_time'))
 			{
@@ -310,7 +300,7 @@ class pjFrontEnd extends pjFront
 			    if ((int) $this->option_arr['o_bf_include_captcha'] === 3 && (!isset($_SESSION[$this->defaultForm]['captcha']) ||
 			        !pjCaptcha::validate($_SESSION[$this->defaultForm]['captcha'], $_SESSION[$this->defaultCaptcha]) ))
 			    {
-			        pjAppController::jsonResponse(array('status' => 'ERR', 'code' => 110, 'text' => $_SESSION[$this->defaultForm]['captcha'], 'session' => $_SESSION[$this->defaultCaptcha]));
+			        pjAppController::jsonResponse(array('status' => 'ERR', 'code' => 110));
 			    }
 			}
 			
@@ -318,6 +308,33 @@ class pjFrontEnd extends pjFront
 			$SEARCH = @$_SESSION[$this->defaultStore]['search'];
 			$FORM = @$_SESSION[$this->defaultForm];
 	
+			if(empty($SEARCH) || !isset($STORE['line_id']) || !isset($STORE['time'])
+				|| ($slot = $this->validateSlot($SEARCH, $STORE['line_id'], $STORE['time'], false)) === false
+				|| (isset($SEARCH['has_return']) && (!isset($STORE['return_line_id']) || !isset($STORE['return_time']) || ($rslot = $this->validateSlot($SEARCH, $STORE['return_line_id'], $STORE['return_time'], true)) === false)))
+			{
+				self::jsonResponse(array('status' => 'ERR', 'code' => 119, 'text' => __('front_err_selection', true)));
+			}
+			/* durations always come from the database */
+			$STORE['duration'] = $slot['duration'];
+			if(isset($rslot))
+			{
+				$STORE['return_duration'] = $rslot['duration'];
+			}
+			/* only customer / payment fields of the form are stored in the booking (never status, total, uuid ...) */
+			foreach(array_keys($FORM) as $fk)
+			{
+				if(!preg_match('/^(c_|cc_)/', $fk) && $fk !== 'payment_method')
+				{
+					unset($FORM[$fk]);
+				}
+			}
+			foreach(array('c_fname','c_lname','c_title','c_company','c_address','c_city','c_state','c_zip','c_email','c_phone','c_notes') as $ck)
+			{
+				if(isset($FORM[$ck]))
+				{
+					$FORM[$ck] = pjAppController::cleanText($FORM[$ck]);
+				}
+			}
 			$passengers = !empty($SEARCH['passengers']) ? $SEARCH['passengers'] : 0;
 			$distance = !empty($SEARCH['distance']) ? $SEARCH['distance'] : 0;
 			
@@ -449,12 +466,6 @@ class pjFrontEnd extends pjFront
 			$data['booking_time'] = $STORE['time'];
 			$data['duration'] = $STORE['duration'];
 			
-			$price_arr = $this->calcPrices($STORE['line_id'], $SEARCH['dropoff_id'], $SEARCH['traveling'], $passengers, $this->option_arr);
-			$sub_total = $price_arr['sub_total'];
-			$tax = $price_arr['tax'];
-			$total = $price_arr['total'];
-			$deposit = $price_arr['deposit'];
-			
 			if(isset($SEARCH['has_return']))
 			{
 				$data['has_return'] = 'T';
@@ -462,12 +473,6 @@ class pjFrontEnd extends pjFront
 				$data['return_time'] = $STORE['return_time'];
 				$data['return_line_id'] = $STORE['return_line_id'];
 				$data['return_duration'] = $STORE['return_duration'];
-				
-				$return_price_arr = $this->calcPrices($STORE['return_line_id'], $SEARCH['dropoff_id'], $SEARCH['traveling'] == 'from' ? 'to' : 'from', $passengers, $this->option_arr);
-				$sub_total += $return_price_arr['sub_total'];
-				$tax = $return_price_arr['tax'];
-				$total += $return_price_arr['total'];
-				$deposit += $return_price_arr['deposit'];
 			}else{
 				$data['has_return'] = ':NULL';
 				$data['return_date'] = ':NULL';
@@ -475,11 +480,44 @@ class pjFrontEnd extends pjFront
 				$data['return_line_id'] = ':NULL';
 				$data['return_duration'] = ':NULL';
 			}
+			
+			// Voucher + prices: everything from here until commit is one transaction, the voucher row is locked
+			// so two customers can not take the last use at the same time.
+			$pjBookingModel = pjBookingModel::factory();
+			$voucher_code = !empty($STORE['voucher']) ? $STORE['voucher'] : NULL;
+			$transaction = false;
+			if ($voucher_code !== NULL)
+			{
+				$v_row = pjVoucherModel::factory()->where('t1.code', pjVoucherModel::normalize($voucher_code))->limit(1)->findAll()->getDataIndex(0);
+				if ($v_row)
+				{
+					$pjBookingModel->begin();
+					$transaction = true;
+					$pjBookingModel->prepare("SELECT id FROM `" . pjVoucherModel::factory()->getTable() . "` WHERE id = " . (int) $v_row['id'] . " FOR UPDATE")->exec();
+				}
+			}
+			$summary = $this->calcSummary($STORE, $SEARCH, $voucher_code, isset($FORM['c_email']) ? $FORM['c_email'] : NULL);
+			if ($voucher_code !== NULL && $summary['voucher_status'] != 'OK')
+			{
+				if ($transaction) { $pjBookingModel->rollback(); }
+				$this->_unset('voucher');
+				$_SESSION[$this->defaultStore]['voucher_flash'] = $summary['voucher_msg'];
+				pjAppController::jsonResponse(array('status' => 'ERR', 'code' => 121, 'text' => $summary['voucher_msg']));
+			}
+			$sub_total = $summary['sub_total'];
+			$discount = $summary['discount'];
+			$tax = $summary['tax'];
+			$total = $summary['total'];
+			$deposit = $summary['deposit'];
+			
 			$data['ip'] = pjUtil::getClientIp();
 			$data['status'] = $this->option_arr['o_booking_status'];
 			$data['created'] = date('Y-m-d H:i:s');
 			
 			$data['sub_total'] = $sub_total;
+			$data['discount'] = $discount;
+			$data['voucher_id'] = $summary['voucher_id'] > 0 ? $summary['voucher_id'] : ':NULL';
+			$data['voucher_code'] = $summary['voucher_code'] !== NULL ? $summary['voucher_code'] : ':NULL';
 			$data['tax'] = $tax;
 			$data['total'] = $total;
 			$data['deposit'] = $deposit;
@@ -494,8 +532,31 @@ class pjFrontEnd extends pjFront
 				}
 			}
 			
-			$pjBookingModel = pjBookingModel::factory();
 			$id = $pjBookingModel->setAttributes(array_merge($FORM, $data))->insert()->getInsertId();
+			if ($id !== false && (int) $id > 0 && $summary['voucher_id'] > 0)
+			{
+				$ok = pjVoucherUsageModel::factory()->setAttributes(array(
+					'voucher_id' => $summary['voucher_id'],
+					'booking_id' => $id,
+					'voucher_code' => $summary['voucher_code'],
+					'discount_type' => $summary['voucher']['type'],
+					'discount_value' => $summary['voucher']['discount'],
+					'discount_amount' => $discount,
+					'subtotal_before' => $sub_total,
+					'currency' => $this->option_arr['o_currency'],
+					'client_email' => isset($FORM['c_email']) ? strtolower(trim($FORM['c_email'])) : ':NULL',
+					'ip' => pjUtil::getClientIp(),
+					'created' => date('Y-m-d H:i:s')
+				))->insert()->getInsertId();
+				if ($ok === false || (int) $ok <= 0)
+				{
+					$id = false;
+				}
+			}
+			if ($transaction)
+			{
+				if ($id !== false && (int) $id > 0) { $pjBookingModel->commit(); } else { $pjBookingModel->rollback(); }
+			}
 			if ($id !== false && (int) $id > 0)
 			{
 				$arr = pjBookingModel::factory()
@@ -519,6 +580,13 @@ class pjFrontEnd extends pjFront
 				$pdata['payment_type'] = 'online';
 				$pdata['amount'] = $arr['deposit'];
 				$pdata['status'] = 'notpaid';
+				if ((float) $arr['deposit'] <= 0)
+				{
+					// fully covered by a voucher: nothing to pay online
+					$pdata['status'] = 'paid';
+					$pdata['payment_method'] = 'cash';
+					$payment = 'cash';
+				}
 				pjBookingPaymentModel::factory()->setAttributes($pdata)->insert();
 	
 				pjAppController::pjActionConfirmSend($this->option_arr, $arr, PJ_SALT, 'confirmation', $this->getLocaleId());
@@ -527,6 +595,7 @@ class pjFrontEnd extends pjFront
 				unset($_SESSION[$this->defaultForm]);
 				unset($_SESSION[$this->defaultCaptcha]);
 					
+				$_SESSION[$this->defaultStore . '_own'][(int) $id] = 1;
 				$json = array('code' => 200, 'text' => '', 'booking_id' => $id, 'payment' => $payment);
 				pjAppController::jsonResponse($json);
 			}else {
@@ -581,6 +650,27 @@ class pjFrontEnd extends pjFront
     			
     			if (!empty($booking_arr))
     			{
+    			    /* duplicate protection: a booking that is already paid is never processed, e-mailed or cancelled again
+    			       (browser refresh/back on the gateway return, repeated notifications) */
+    			    $paid_arr = pjBookingPaymentModel::factory()
+    			        ->where('t1.booking_id', $booking_arr['id'])
+    			        ->where('t1.payment_type', 'online')
+    			        ->where('t1.status', 'paid')
+    			        ->limit(1)
+    			        ->findAll()->getDataIndex(0);
+    			    if (!empty($paid_arr))
+    			    {
+    			        $this->log("Payments | {$pjPlugin} plugin<br>Booking is already paid, notification ignored. UUID: {$uuid}");
+    			        echo $this->option_arr['o_thankyou_page'];
+    			        exit;
+    			    }
+    			    if ($booking_arr['status'] == 'cancelled')
+    			    {
+    			        /* a cancelled booking is never revived by a late gateway return / notification */
+    			        $this->log("Payments | {$pjPlugin} plugin<br>Booking is cancelled, notification ignored. UUID: {$uuid}");
+    			        echo $this->option_arr['o_thankyou_page'];
+    			        exit;
+    			    }
     			    $params = array(
     			        'request'		=> $request,
     			        'payment_method' => $request['payment_method'],
@@ -662,7 +752,7 @@ class pjFrontEnd extends pjFront
 								t6.company, t6.address, t6.city, t6.state, t6.zip")
 			->find($this->_post->toInt('id'))
 			->getData();
-			if (count($booking_arr) > 0)
+			if (count($booking_arr) > 0 && $this->_post->toString('hash') === sha1($booking_arr['id'] . $booking_arr['created'] . PJ_SALT) && $booking_arr['status'] != 'cancelled')
 			{
 			    $pjBookingModel
 			    ->reset()

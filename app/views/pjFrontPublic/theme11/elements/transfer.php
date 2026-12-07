@@ -6,17 +6,7 @@ $t11_from = pjSanitize::html($tpl['from_location']['title']);
 $t11_to = pjSanitize::html($tpl['to_location']['title']);
 $t11_out_a = $traveling == 'from' ? $t11_from : $t11_to;
 $t11_out_b = $traveling == 'from' ? $t11_to : $t11_from;
-$t11_sub = $tpl['price_arr']['sub_total'];
-$t11_tax = $tpl['price_arr']['tax'];
-$t11_total = $tpl['price_arr']['total'];
-$t11_dep = $tpl['price_arr']['deposit'];
-if (isset($SEARCH['has_return']))
-{
-	$t11_sub += $tpl['return_price_arr']['sub_total'];
-	$t11_tax += $tpl['return_price_arr']['tax'];
-	$t11_total += $tpl['return_price_arr']['total'];
-	$t11_dep += $tpl['return_price_arr']['deposit'];
-}
+$t11_s = $tpl['summary'];
 ?>
 <div class="pjSbs11-panel">
 	<div class="pjSbs11-pan-head">
@@ -52,10 +42,14 @@ if (isset($SEARCH['has_return']))
 		}
 		?>
 		<div class="pjSbs11-sub">
-			<p><span><?php __('front_subtotal');?></span><strong><?php echo pjCurrency::formatPrice($t11_sub);?></strong></p>
-			<p><span><?php __('front_tax');?></span><strong><?php echo pjCurrency::formatPrice($t11_tax);?></strong></p>
+			<p><span><?php __('front_subtotal');?></span><strong><?php echo pjCurrency::formatPrice($t11_s['sub_total']);?></strong></p>
+			<?php if ($t11_s['discount'] > 0) { ?>
+			<p class="pjSbs11-disc"><span><?php __('front_voucher_discount');?> (<?php echo pjSanitize::html($t11_s['voucher_code']);?>)</span><strong>-<?php echo pjCurrency::formatPrice($t11_s['discount']);?></strong></p>
+			<p><span><?php __('front_amount_after_discount');?></span><strong><?php echo pjCurrency::formatPrice($t11_s['subtotal_after']);?></strong></p>
+			<?php } ?>
+			<p><span><?php __('front_tax');?></span><strong><?php echo pjCurrency::formatPrice($t11_s['tax']);?></strong></p>
 		</div>
-		<div class="pjSbs11-total"><span><?php __('front_total');?></span><strong><?php echo pjCurrency::formatPrice($t11_total);?></strong></div>
-		<div class="pjSbs11-dep"><span><?php __('front_deposit_required');?></span><strong><?php echo pjCurrency::formatPrice($t11_dep);?></strong></div>
+		<div class="pjSbs11-total"><span><?php __('front_total');?></span><strong><?php echo pjCurrency::formatPrice($t11_s['total']);?></strong></div>
+		<div class="pjSbs11-dep"><span><?php __('front_deposit_required');?></span><strong><?php echo pjCurrency::formatPrice($t11_s['deposit']);?></strong></div>
 	</div>
 </div>

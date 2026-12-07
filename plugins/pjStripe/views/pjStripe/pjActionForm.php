@@ -1,3 +1,11 @@
+<?php
+if (empty($tpl['session_id']))
+{
+	/* the Checkout Session could not be created (see php_error_log): say so instead of staying on "Redirecting..." */
+	?><!--PJ_PAY_ERROR--><p class="text-danger text-center pjSbsPayError"><?php __('front_err_payment'); ?></p><?php
+	return;
+}
+?>
 <script>
 (function () {
 	function loadScript(url, callback) {
@@ -24,18 +32,33 @@
 	    (document.getElementsByTagName('head')[0] || document.getElementsByTagName('body')[0]).appendChild(script);
 	}
 
-	function stripeCallback() {
-		var stripe = Stripe('<?php echo pjSanitize::html(@$tpl['arr']['public_key']); ?>');
-	
-		stripe.redirectToCheckout({
-			sessionId: '<?php echo @$tpl['session_id']; ?>'
-		}).then(function (result) {
-			// If `redirectToCheckout` fails due to a browser or network
-			// error, display the localized error message to your customer
-			// using `result.error.message`.
-		});
+	function showPayError() {
+		var p = document.createElement('p');
+		p.className = 'text-danger text-center pjSbsPayError';
+		p.appendChild(document.createTextNode(<?php echo json_encode(__('front_err_payment', true)); ?>));
+		var s = document.currentScript;
+		var box = document.querySelector('.pjSbs-body .text-center');
+		if (box) { box.appendChild(p); }
 	}
 
+	function stripeCallback() {
+		try {
+			var stripe = Stripe('<?php echo pjSanitize::html(@$tpl['arr']['public_key']); ?>');
+			stripe.redirectToCheckout({
+				sessionId: '<?php echo @$tpl['session_id']; ?>'
+			}).then(function (result) {
+				if (result && result.error) { showPayError(); }
+			});
+		} catch (e) {
+			showPayError();
+		}
+	}
+
+<?php if (!empty($tpl['checkout_url'])) { ?>
+	/* Stripe gives the hosted Checkout address with the session: go there directly (Stripe.js redirectToCheckout is no longer available in current Stripe.js) */
+	window.location.href = <?php echo json_encode($tpl['checkout_url']); ?>;
+	return;
+<?php } ?>
 	if (!window.Stripe) {
 		loadScript('https://js.stripe.com/v3/', stripeCallback);
 	} else {

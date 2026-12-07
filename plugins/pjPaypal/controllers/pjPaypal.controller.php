@@ -293,7 +293,7 @@ class pjPaypal extends pjPaypalAppController
 				if (strcasecmp(trim($buffer), "VERIFIED") == 0)
 				{
                     $this->log(self::$logPrefix . "TXN ID: {$txn_id}<br>VERIFIED");
-                    if ($payment_status == "Completed" || $is_test_mode)
+                    if ($payment_status == "Completed")
 					{
                         $this->log(self::$logPrefix . "TXN ID: {$txn_id}<br>Completed");
 						if (!in_array($txn_id, $params['txn_id']))

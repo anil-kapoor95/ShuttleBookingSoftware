@@ -114,10 +114,10 @@ class pjAdminBookings extends pjAdmin
                 $booked_time_arr = array();
                 foreach($booked_arr as $k => $v)
                 {
-                    $booked_time_arr[date("H:i", strtotime($v['booking_time']))] += $v['passengers'];
+                    $booked_time_arr[date("H:i", strtotime($v['booking_time']))] = (isset($booked_time_arr[date("H:i", strtotime($v['booking_time']))]) ? $booked_time_arr[date("H:i", strtotime($v['booking_time']))] : 0) + $v['passengers'];
                     if(!empty($v['return_time']))
                     {
-                        $booked_time_arr[date("H:i", strtotime($v['return_time']))] += $v['passengers'];
+                        $booked_time_arr[date("H:i", strtotime($v['return_time']))] = (isset($booked_time_arr[date("H:i", strtotime($v['return_time']))]) ? $booked_time_arr[date("H:i", strtotime($v['return_time']))] : 0) + $v['passengers'];
                     }
                 }
                 $this->set('booked_time_arr', $booked_time_arr);
@@ -125,37 +125,339 @@ class pjAdminBookings extends pjAdmin
             }
         }
     }
+	/**
+	 * Trim any kind of leading / trailing whitespace (including unicode and non-breaking spaces).
+	 * Spaces inside the value are kept.
+	 */
+	private static function enqTrim($v)
+	{
+		return pjAppController::cleanText($v);
+	}
+	
+	/**
+	 * Fields that the browser may never set on a booking (identity, payment and audit columns).
+	 */
+	private static function enqSafe($P)
+	{
+		foreach (array('id', 'uuid', 'txn_id', 'processed_on', 'created', 'ip', 'locale_id', 'cc_type', 'cc_num', 'cc_exp_month', 'cc_exp_year', 'cc_code') as $k)
+		{
+			unset($P[$k]);
+		}
+		return $P;
+	}
+	
+	/**
+	 * POST data with every client text field and the voucher code trimmed.
+	 */
+	private function enqPost()
+	{
+		$P = $this->_post->raw();
+		$keys = array('c_title', 'c_fname', 'c_lname', 'c_email', 'c_phone', 'c_company', 'c_address', 'c_city', 'c_state', 'c_zip', 'voucher_code');
+		foreach ($keys as $k)
+		{
+			if (isset($P[$k]) && !is_array($P[$k]))
+			{
+				$P[$k] = self::enqTrim($P[$k]);
+			}
+		}
+		$P['voucher_code'] = isset($P['voucher_code']) ? pjVoucherModel::normalize($P['voucher_code']) : '';
+		return $P;
+	}
+	
+	/**
+	 * Validation of the client details (the same rules for Add and Update). Returns field => message.
+	 */
+	private function enqValidate($P)
+	{
+		$err = array();
+		$req = __('tr_field_required', true);
+		$o = $this->option_arr;
+		if (empty($P['new_client']))
+		{
+			$cid = isset($P['client_id']) ? (int) $P['client_id'] : 0;
+			$client = $cid > 0 ? pjClientModel::factory()->find($cid)->getData() : array();
+			if (empty($client))
+			{
+				$err['client_id'] = $req;
+			}
+			return $err;
+		}
+		$mandatory = array('c_fname' => 'fname', 'c_lname' => 'lname', 'c_email' => 'email', 'c_phone' => 'phone');
+		foreach ($mandatory as $k => $opt)
+		{
+			if (in_array((int) $o['o_bf_include_' . $opt], array(2, 3)) && (!isset($P[$k]) || $P[$k] === ''))
+			{
+				$err[$k] = $req;
+			}
+		}
+		if (!isset($err['c_phone']) && isset($P['c_phone']) && $P['c_phone'] !== '' && !pjAppController::isValidPhone($P['c_phone']))
+		{
+			$err['c_phone'] = __('tr_err_phone', true);
+		}
+		$optional = array('c_title' => 'title', 'c_company' => 'company', 'c_address' => 'address', 'c_city' => 'city', 'c_state' => 'state', 'c_zip' => 'zip');
+		foreach ($optional as $k => $opt)
+		{
+			if ((int) $o['o_bf_include_' . $opt] == 3 && (!isset($P[$k]) || $P[$k] === ''))
+			{
+				$err[$k] = $req;
+			}
+		}
+		if ((int) $o['o_bf_include_country'] == 3 && (!isset($P['c_country']) || (int) $P['c_country'] <= 0))
+		{
+			$err['c_country'] = $req;
+		}
+		if (in_array((int) $o['o_bf_include_email'], array(2, 3)))
+		{
+			if (!isset($P['c_password']) || self::enqTrim($P['c_password']) === '')
+			{
+				$err['c_password'] = $req;
+			}
+			if (!isset($err['c_email']))
+			{
+				if (!filter_var($P['c_email'], FILTER_VALIDATE_EMAIL))
+				{
+					$err['c_email'] = __('lblEnqEmailInvalid', true);
+				}elseif (pjAuthUserModel::factory()->where('t1.email', $P['c_email'])->findCount()->getData() > 0) {
+					$err['c_email'] = __('email_taken', true);
+				}
+			}
+		}
+		return $err;
+	}
+	
+	/**
+	 * One place for every amount of an enquiry: sub total, voucher discount, tax, total and deposit.
+	 * Everything is calculated on the server, nothing that comes from the browser is trusted.
+	 * $stored is the saved booking (Update): when the booking details did not change, the saved
+	 * amounts and the saved voucher are kept as they are and are not checked against today's rules.
+	 */
+	private function enqPricing($P, $stored=NULL)
+	{
+		$line_id = isset($P['line_id']) ? (int) $P['line_id'] : 0;
+		$return_line_id = !empty($P['has_return']) && !empty($P['return_line_id']) ? (int) $P['return_line_id'] : 0;
+		$dropoff_id = isset($P['dropoff_id']) ? (int) $P['dropoff_id'] : 0;
+		$traveling = isset($P['traveling']) && $P['traveling'] == 'to' ? 'to' : 'from';
+		$passengers = isset($P['passengers']) ? max(0, (int) $P['passengers']) : 0;
+		$date = !empty($P['booking_date']) ? pjDateTime::formatDate($P['booking_date'], $this->option_arr['o_date_format']) : NULL;
+		$time = !empty($P['booking_time']) && strtotime($P['booking_time']) ? date('H:i:s', strtotime($P['booking_time'])) : NULL;
+		$return_date = $return_line_id > 0 && !empty($P['return_date']) ? pjDateTime::formatDate($P['return_date'], $this->option_arr['o_date_format']) : NULL;
+		$return_time = $return_line_id > 0 && !empty($P['return_time']) && strtotime($P['return_time']) ? date('H:i:s', strtotime($P['return_time'])) : NULL;
+		
+		$changed = true;
+		if (!empty($stored))
+		{
+			$changed = (int) $stored['line_id'] != $line_id
+				|| (int) $stored['dropoff_id'] != $dropoff_id
+				|| $stored['traveling'] != $traveling
+				|| (int) $stored['passengers'] != $passengers
+				|| $stored['booking_date'] != $date
+				|| date('H:i:s', strtotime($stored['booking_time'])) != $time
+				|| (int) $stored['return_line_id'] != $return_line_id
+				|| ($return_line_id > 0 && ($stored['return_date'] != $return_date || date('H:i:s', strtotime($stored['return_time'])) != $return_time));
+		}
+		
+		$sub_total = 0;
+		if (!empty($stored) && !$changed)
+		{
+			$sub_total = (float) $stored['sub_total'];
+		}else{
+			$leg = $this->calcPrices($line_id, $dropoff_id, $traveling, $passengers, $this->option_arr);
+			$sub_total = (float) $leg['sub_total'];
+			if ($return_line_id > 0)
+			{
+				$leg = $this->calcPrices($return_line_id, $dropoff_id, $traveling == 'from' ? 'to' : 'from', $passengers, $this->option_arr);
+				$sub_total += (float) $leg['sub_total'];
+			}
+			$sub_total = round($sub_total, 2);
+		}
+		
+		$email = NULL;
+		if (!empty($P['new_client']))
+		{
+			$email = isset($P['c_email']) ? $P['c_email'] : NULL;
+		}elseif (!empty($P['client_id'])) {
+			$c = pjClientModel::factory()->select('t1.id, t2.email')->join('pjAuthUser', 't2.id=t1.foreign_id', 'left outer')->where('t1.id', (int) $P['client_id'])->limit(1)->findAll()->getDataIndex(0);
+			$email = !empty($c['email']) ? $c['email'] : NULL;
+		}
+		
+		$code = isset($P['voucher_code']) ? pjVoucherModel::normalize($P['voucher_code']) : '';
+		$exclude = !empty($stored) ? (int) $stored['id'] : 0;
+		$discount = 0;
+		$voucher = NULL;
+		$voucher_id = 0;
+		$voucher_code = NULL;
+		$status = NULL;
+		$msg = NULL;
+		$kept = false;
+		if ($code !== '')
+		{
+			if (!empty($stored) && !$changed && $stored['voucher_code'] !== NULL && pjVoucherModel::normalize($stored['voucher_code']) === $code)
+			{
+				// nothing relevant changed: the saved voucher and discount stay untouched
+				$kept = true;
+				$status = 'OK';
+				$discount = round((float) $stored['discount'], 2);
+				$voucher_id = (int) $stored['voucher_id'];
+				$voucher_code = $stored['voucher_code'];
+			}else{
+				$line_ids = array($line_id);
+				if ($return_line_id > 0) { $line_ids[] = $return_line_id; }
+				$check = pjVoucherModel::check($code, $line_ids, $date, $time, $sub_total, $email, $exclude);
+				if ($check['status'] == 'OK')
+				{
+					$status = 'OK';
+					$voucher = $check['voucher'];
+					$voucher_id = (int) $voucher['id'];
+					$voucher_code = $voucher['code'];
+					$discount = pjVoucherModel::discountFor($voucher, $sub_total);
+				}else{
+					$status = $check['error'];
+					$msg = pjVoucherModel::message($check['error'], $check['voucher']);
+				}
+			}
+		}
+		$after = pjAppController::priceAfterDiscount($sub_total, $discount, $this->option_arr);
+		return array(
+			'sub_total' => $sub_total,
+			'discount' => $discount,
+			'subtotal_after' => $after['subtotal_after'],
+			'tax' => $after['tax'],
+			'total' => $after['total'],
+			'deposit' => $after['deposit'],
+			'voucher' => $voucher,
+			'voucher_id' => $voucher_id,
+			'voucher_code' => $voucher_code,
+			'voucher_status' => $status,
+			'voucher_msg' => $msg,
+			'kept' => $kept,
+			'changed' => $changed,
+			'email' => $email
+		);
+	}
+	
+	private function enqLockVoucher($pjBookingModel, $code)
+	{
+		if ($code !== '')
+		{
+			$v = pjVoucherModel::factory()->where('t1.code', $code)->limit(1)->findAll()->getDataIndex(0);
+			if (!empty($v))
+			{
+				$pjBookingModel->prepare("SELECT id FROM `" . pjVoucherModel::factory()->getTable() . "` WHERE id = " . (int) $v['id'] . " FOR UPDATE")->exec();
+			}
+		}
+	}
+	
+	/**
+	 * Fields of the booking that depend on the client details and the amounts.
+	 */
+	private function enqData($P, $pr)
+	{
+		$data = array();
+		$data['sub_total'] = $pr['sub_total'];
+		$data['discount'] = $pr['discount'];
+		$data['tax'] = $pr['tax'];
+		$data['total'] = $pr['total'];
+		$data['deposit'] = $pr['deposit'];
+		$data['voucher_id'] = $pr['voucher_id'] > 0 ? $pr['voucher_id'] : ':NULL';
+		$data['voucher_code'] = $pr['voucher_id'] > 0 ? $pr['voucher_code'] : ':NULL';
+		return $data;
+	}
+	
+	/**
+	 * Creates the client (new client switch) and returns its id, or 0.
+	 */
+	private function enqClient($P)
+	{
+		if (empty($P['new_client']))
+		{
+			return isset($P['client_id']) ? (int) $P['client_id'] : 0;
+		}
+		$c_data = array();
+		$c_data['title'] = isset($P['c_title']) ? $P['c_title'] : '';
+		$c_data['fname'] = $P['c_fname'];
+		$c_data['lname'] = $P['c_lname'];
+		$c_data['email'] = $P['c_email'];
+		$c_data['password'] = $P['c_password'];
+		$c_data['phone'] = $P['c_phone'];
+		$c_data['company'] = isset($P['c_company']) ? $P['c_company'] : '';
+		$c_data['address'] = isset($P['c_address']) ? $P['c_address'] : '';
+		$c_data['city'] = isset($P['c_city']) ? $P['c_city'] : '';
+		$c_data['state'] = isset($P['c_state']) ? $P['c_state'] : '';
+		$c_data['zip'] = isset($P['c_zip']) ? $P['c_zip'] : '';
+		$c_data['country_id'] = isset($P['c_country']) ? (int) $P['c_country'] : 0;
+		$c_data['status'] = 'T';
+		$c_data['locale_id'] = $this->getLocaleId();
+		$response = pjFrontClient::init($c_data)->createClient();
+		return isset($response['client_id']) && (int) $response['client_id'] > 0 ? (int) $response['client_id'] : 0;
+	}
+	
+	private function enqUsage($booking_id, $pr, $P)
+	{
+		$ok = pjVoucherUsageModel::factory()->setAttributes(array(
+			'voucher_id' => $pr['voucher_id'],
+			'booking_id' => $booking_id,
+			'voucher_code' => $pr['voucher_code'],
+			'discount_type' => $pr['voucher']['type'],
+			'discount_value' => $pr['voucher']['discount'],
+			'discount_amount' => $pr['discount'],
+			'subtotal_before' => $pr['sub_total'],
+			'currency' => $this->option_arr['o_currency'],
+			'client_email' => !empty($pr['email']) ? strtolower(trim($pr['email'])) : ':NULL',
+			'ip' => pjUtil::getClientIp(),
+			'created' => date('Y-m-d H:i:s')
+		))->insert()->getInsertId();
+		return $ok !== false && (int) $ok > 0;
+	}
+	
+	/**
+	 * AJAX: full check of the enquiry form (client details + voucher) used before the form is submitted.
+	 */
+	public function pjActionCheckEnquiry()
+	{
+		$this->setAjax(true);
+		if ($this->isXHR())
+		{
+			$P = $this->enqPost();
+			$stored = !empty($P['id']) ? pjBookingModel::factory()->find((int) $P['id'])->getData() : NULL;
+			$errors = $this->enqValidate($P);
+			$pr = $this->enqPricing($P, $stored);
+			if ($P['voucher_code'] !== '' && $pr['voucher_status'] != 'OK')
+			{
+				$errors['voucher'] = $pr['voucher_msg'];
+			}
+			self::jsonResponse(array('status' => empty($errors) ? 'OK' : 'ERR', 'errors' => $errors));
+		}
+	}
+	
     public function pjActionGetPrices()
     {
         $this->setAjax(true);
         
         if ($this->isXHR())
         {
-            $sub_total = $tax = $total = $deposit = 0;
+            $P = $this->enqPost();
+            $stored = !empty($P['id']) ? pjBookingModel::factory()->find((int) $P['id'])->getData() : NULL;
+            if (empty($stored)) { $stored = NULL; }
+            $pr = $this->enqPricing($P, $stored);
             
-            if($this->_post->toInt('line_id') > 0)
-            {
-                $passengers = $this->_post->toInt('passengers');
-                $price_per_person = $this->_post->toFloat('price_per_person');
-                $return_price_per_person = $this->_post->check('has_return') ? $this->_post->toFloat('return_price_per_person') : 0;
-                $tax_percentage = (float) $this->option_arr['o_tax_payment'];
-                $deposit_percentage = (float) $this->option_arr['o_deposit_payment'];
-                
-                if($price_per_person > 0)
-                {
-                    $sub_total = ($price_per_person + $return_price_per_person) * $passengers;
-                    $tax = ($sub_total * $tax_percentage) / 100;
-                    $total = $sub_total + $tax;
-                    $deposit = ($total * $deposit_percentage) / 100;
-                }
-            }
+            $sub_total = $pr['sub_total'];
+            $discount = $pr['discount'];
+            $subtotal_after = $pr['subtotal_after'];
+            $tax = $pr['tax'];
+            $total = $pr['total'];
+            $deposit = $pr['deposit'];
+            $voucher_status = $pr['voucher_status'];
+            $voucher_msg = $pr['voucher_msg'];
+            $voucher_code = $pr['voucher_code'];
             
             $sub_total_format = pjCurrency::formatPrice($sub_total);
+            $discount_format = pjCurrency::formatPrice($discount);
+            $subtotal_after_format = pjCurrency::formatPrice($subtotal_after);
             $tax_format = pjCurrency::formatPrice($tax);
             $total_format = pjCurrency::formatPrice($total);
             $deposit_format = pjCurrency::formatPrice($deposit);
             
-            self::jsonResponse(compact("sub_total", "tax", "total", "deposit", "sub_total_format", "tax_format", "total_format", "deposit_format"));
+            self::jsonResponse(compact("sub_total", "discount", "subtotal_after", "tax", "total", "deposit", "sub_total_format", "discount_format", "subtotal_after_format", "tax_format", "total_format", "deposit_format", "voucher_status", "voucher_msg", "voucher_code"));
         }
     }
     public function pjActionCreate()
@@ -169,55 +471,59 @@ class pjAdminBookings extends pjAdmin
         if (self::isPost() && $this->_post->toInt('booking_create'))
         {
             $pjBookingModel = pjBookingModel::factory();
+            $P = $this->enqPost();
             
             $data = array();
             $data['uuid'] = pjUtil::uuid();
             $data['ip'] = pjUtil::getClientIp();
+            $data['created'] = date('Y-m-d H:i:s');
             
-            $data['booking_date'] = pjDateTime::formatDate($this->_post->toString('booking_date'), $this->option_arr['o_date_format']);
-            $data['c_flight_time'] = $this->_post->check('c_flight_time') ? date("H:i:s", strtotime($this->_post->toString('c_flight_time'))) : ':NULL';
-            if($this->_post->check('has_return'))
+            $data['booking_date'] = pjDateTime::formatDate($P['booking_date'], $this->option_arr['o_date_format']);
+            $data['c_flight_time'] = !empty($P['c_flight_time']) ? date("H:i:s", strtotime($P['c_flight_time'])) : ':NULL';
+            if(!empty($P['has_return']))
             {
-                $data['return_date'] = pjDateTime::formatDate($this->_post->toString('return_date'), $this->option_arr['o_date_format']);
+                $data['return_date'] = pjDateTime::formatDate($P['return_date'], $this->option_arr['o_date_format']);
                 $data['has_return'] = 'T';
             }else{
                 $data['has_return'] = 'F';
                 $data['return_date'] = ':NULL';
                 $data['return_time'] = ':NULL';
                 $data['return_line_id'] = ':NULL';
-            }   
-            if($this->_post->check('new_client'))
-            {
-                $c_data = array();
-                $c_data['title'] = $this->_post->toString('c_title');
-                $c_data['fname'] = $this->_post->toString('c_fname');
-                $c_data['lname'] = $this->_post->toString('c_lname');
-                $c_data['email'] = $this->_post->toString('c_email');
-                $c_data['password'] = $this->_post->toString('c_password');
-                $c_data['phone'] = $this->_post->toString('c_phone');
-                $c_data['company'] = $this->_post->toString('c_company');
-                $c_data['address'] = $this->_post->toString('c_address');
-                $c_data['city'] = $this->_post->toString('c_city');
-                $c_data['state'] = $this->_post->toString('c_state');
-                $c_data['zip'] = $this->_post->toString('c_zip');
-                $c_data['country_id'] = $this->_post->toInt('c_country');
-                $c_data['status'] = 'T';
-                $c_data['locale_id'] = $this->getLocaleId();
-                $response = pjFrontClient::init($c_data)->createClient();
-                if(isset($response['client_id']) && (int) $response['client_id'] > 0)
-                {
-                    $data['client_id'] = $response['client_id'];
-                }
-            }else{
-                $data['client_id'] = $this->_post->toInt('client_id');
             }
-            $id = pjBookingModel::factory(array_merge($this->_post->raw(), $data))->insert()->getInsertId();
             
-            if ($id !== false && (int) $id > 0)
+            $err = 'ABB04';
+            $errors = $this->enqValidate($P);
+            if (empty($errors))
             {
-                $err = 'ABB03';
-            }else{
-                $err = 'ABB04';
+                $pjBookingModel->begin();
+                $this->enqLockVoucher($pjBookingModel, $P['voucher_code']);
+                $pr = $this->enqPricing($P, NULL);
+                if ($P['voucher_code'] !== '' && $pr['voucher_status'] != 'OK')
+                {
+                    $pjBookingModel->rollback();
+                }else{
+                    $client_id = $this->enqClient($P);
+                    if ($client_id > 0)
+                    {
+                        $data['client_id'] = $client_id;
+                        $data = array_merge($data, $this->enqData($P, $pr));
+                        $id = pjBookingModel::factory(array_merge(self::enqSafe($P), $data))->insert()->getInsertId();
+                        $ok = $id !== false && (int) $id > 0;
+                        if ($ok && $pr['voucher_id'] > 0)
+                        {
+                            $ok = $this->enqUsage($id, $pr, $P);
+                        }
+                        if ($ok)
+                        {
+                            $pjBookingModel->commit();
+                            $err = 'ABB03';
+                        }else{
+                            $pjBookingModel->rollback();
+                        }
+                    }else{
+                        $pjBookingModel->rollback();
+                    }
+                }
             }
             
             pjUtil::redirect(PJ_INSTALL_URL. "index.php?controller=pjAdminBookings&action=pjActionIndex&err=$err");
@@ -562,13 +868,14 @@ class pjAdminBookings extends pjAdmin
 	        {
 	            pjUtil::redirect($_SERVER['PHP_SELF'] . "?controller=pjAdminBookings&action=pjActionIndex&err=ABB08");
 	        }
+	        $P = $this->enqPost();
 	        $data = array();
 	        
-	        $data['booking_date'] = pjDateTime::formatDate($this->_post->toString('booking_date'), $this->option_arr['o_date_format']);
-	        $data['c_flight_time'] = $this->_post->check('c_flight_time') ? date("H:i:s", strtotime($this->_post->toString('c_flight_time'))) : ':NULL';
-	        if($this->_post->check('has_return'))
+	        $data['booking_date'] = pjDateTime::formatDate($P['booking_date'], $this->option_arr['o_date_format']);
+	        $data['c_flight_time'] = !empty($P['c_flight_time']) ? date("H:i:s", strtotime($P['c_flight_time'])) : ':NULL';
+	        if(!empty($P['has_return']))
 	        {
-	            $data['return_date'] = pjDateTime::formatDate($this->_post->toString('return_date'), $this->option_arr['o_date_format']);
+	            $data['return_date'] = pjDateTime::formatDate($P['return_date'], $this->option_arr['o_date_format']);
 	            $data['has_return'] = 'T';
 	        }else{
 	            $data['has_return'] = 'F';
@@ -576,35 +883,48 @@ class pjAdminBookings extends pjAdmin
 	            $data['return_time'] = ':NULL';
 	            $data['return_line_id'] = ':NULL';
 	        }
-	        if($this->_post->check('new_client'))
+	        
+	        $err = 'ABB09';
+	        $errors = $this->enqValidate($P);
+	        if (empty($errors))
 	        {
-	            $c_data = array();
-	            $c_data['title'] = $this->_post->toString('c_title');
-	            $c_data['fname'] = $this->_post->toString('c_fname');
-	            $c_data['lname'] = $this->_post->toString('c_lname');
-	            $c_data['email'] = $this->_post->toString('c_email');
-	            $c_data['password'] = $this->_post->toString('c_password');
-	            $c_data['phone'] = $this->_post->toString('c_phone');
-	            $c_data['company'] = $this->_post->toString('c_company');
-	            $c_data['address'] = $this->_post->toString('c_address');
-	            $c_data['city'] = $this->_post->toString('c_city');
-	            $c_data['state'] = $this->_post->toString('c_state');
-	            $c_data['zip'] = $this->_post->toString('c_zip');
-	            $c_data['country_id'] = $this->_post->toInt('c_country');
-	            $c_data['status'] = 'T';
-	            $c_data['locale_id'] = $this->getLocaleId();
-	            $response = pjFrontClient::init($c_data)->createClient();
-	            if(isset($response['client_id']) && (int) $response['client_id'] > 0)
+	            $pjBookingModel->begin();
+	            $this->enqLockVoucher($pjBookingModel, $P['voucher_code']);
+	            $arr = pjBookingModel::factory()->find((int) $P['id'])->getData();
+	            $pr = $this->enqPricing($P, $arr);
+	            if ($P['voucher_code'] !== '' && $pr['voucher_status'] != 'OK')
 	            {
-	                $data['client_id'] = $response['client_id'];
+	                $pjBookingModel->rollback();
+	            }else{
+	                $client_id = $this->enqClient($P);
+	                if ($client_id > 0)
+	                {
+	                    $data['client_id'] = $client_id;
+	                    $data = array_merge($data, $this->enqData($P, $pr));
+	                    pjBookingModel::factory()->reset()->where('id', (int) $P['id'])->limit(1)->modifyAll(array_merge(self::enqSafe($P), $data));
+	                    $ok = true;
+	                    if (!$pr['kept'])
+	                    {
+	                        // one usage record per booking: replaced when the voucher changes, removed when it is removed
+	                        pjVoucherUsageModel::factory()->where('booking_id', (int) $P['id'])->eraseAll();
+	                        if ($pr['voucher_id'] > 0)
+	                        {
+	                            $ok = $this->enqUsage((int) $P['id'], $pr, $P);
+	                        }
+	                    }
+	                    if ($ok)
+	                    {
+	                        $pjBookingModel->commit();
+	                        $err = 'ABB01';
+	                    }else{
+	                        $pjBookingModel->rollback();
+	                    }
+	                }else{
+	                    $pjBookingModel->rollback();
+	                }
 	            }
-	        }else{
-	            $data['client_id'] = $this->_post->toInt('client_id');
 	        }
 	        
-	        $pjBookingModel->reset()->where('id', $this->_post->toInt('id'))->limit(1)->modifyAll(array_merge($this->_post->raw(), $data));
-	        
-	        $err = 'ABB01';
 	        pjUtil::redirect(PJ_INSTALL_URL. "index.php?controller=pjAdminBookings&action=pjActionIndex&err=$err");
 	    }
 	    if (self::isGet() && $this->_get->toInt('id') > 0)
@@ -702,10 +1022,10 @@ class pjAdminBookings extends pjAdmin
 	        $return_booked_time_arr = array();
 	        foreach($booked_arr as $k => $v)
 	        {
-	            $booked_time_arr[date("H:i", strtotime($v['booking_time']))] += (int) $v['passengers'];
+	            $booked_time_arr[date("H:i", strtotime($v['booking_time']))] = (isset($booked_time_arr[date("H:i", strtotime($v['booking_time']))]) ? $booked_time_arr[date("H:i", strtotime($v['booking_time']))] : 0) + (int) $v['passengers'];
 	            if(!empty($v['return_time']))
 	            {
-	                $booked_time_arr[date("H:i", strtotime($v['return_time']))] += (int) $v['passengers'];
+	                $booked_time_arr[date("H:i", strtotime($v['return_time']))] = (isset($booked_time_arr[date("H:i", strtotime($v['return_time']))]) ? $booked_time_arr[date("H:i", strtotime($v['return_time']))] : 0) + (int) $v['passengers'];
 	            }
 	        }
 	        $this->set('booked_time_arr', $booked_time_arr);
@@ -730,10 +1050,10 @@ class pjAdminBookings extends pjAdmin
 	            ->getData();
 	            foreach($return_booked_arr as $k => $v)
 	            {
-	                $return_booked_time_arr[date("H:i", strtotime($v['booking_time']))] += (int) $v['passengers'];
+	                $return_booked_time_arr[date("H:i", strtotime($v['booking_time']))] = (isset($return_booked_time_arr[date("H:i", strtotime($v['booking_time']))]) ? $return_booked_time_arr[date("H:i", strtotime($v['booking_time']))] : 0) + (int) $v['passengers'];
 	                if(!empty($v['return_time']))
 	                {
-	                    $return_booked_time_arr[date("H:i", strtotime($v['return_time']))] += (int) $v['passengers'];
+	                    $return_booked_time_arr[date("H:i", strtotime($v['return_time']))] = (isset($return_booked_time_arr[date("H:i", strtotime($v['return_time']))]) ? $return_booked_time_arr[date("H:i", strtotime($v['return_time']))] : 0) + (int) $v['passengers'];
 	                }
 	            }
 	        }

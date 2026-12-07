@@ -137,17 +137,7 @@ $index = $controller->_get->toInt('index');
 			</ul>
 		</div><!-- .pjSbs-box -->
 		<?php
-		$subtotal = $tpl['price_arr']['sub_total'];
-		$tax = $tpl['price_arr']['tax'];
-		$total = $tpl['price_arr']['total'];
-		$deposit = $tpl['price_arr']['deposit'];
-		if(isset($SEARCH['has_return']))
-		{
-			$subtotal += $tpl['return_price_arr']['sub_total'];
-			$tax += $tpl['return_price_arr']['tax'];
-			$total += $tpl['return_price_arr']['total'];
-			$deposit += $tpl['return_price_arr']['deposit'];
-		} 
+		$pv = $tpl['summary'];
 		?>
 		<div class="pjSbs-box">
 			<ul class="pjSbs-extras">
@@ -155,48 +145,63 @@ $index = $controller->_get->toInt('index');
 					<div class="row">
 						<div class="col-xs-6">
 							<em><?php __('front_subtotal');?></em>
-						</div><!-- /.col-md-6 -->
-	
+						</div>
 						<div class="col-md-2 col-md-offset-4 col-xs-6 text-right">
-							<strong><?php echo pjCurrency::formatPrice($subtotal);?></strong>
-						</div><!-- /.col-md-2 -->
-					</div><!-- /.row -->
+							<strong><?php echo pjCurrency::formatPrice($pv['sub_total']);?></strong>
+						</div>
+					</div>
 				</li>
-				
+				<?php if ($pv['discount'] > 0) { ?>
+				<li>
+					<div class="row">
+						<div class="col-xs-6">
+							<em><?php __('front_voucher_discount');?> (<?php echo pjSanitize::html($pv['voucher_code']);?>)</em>
+						</div>
+						<div class="col-md-2 col-md-offset-4 col-xs-6 text-right">
+							<strong>-<?php echo pjCurrency::formatPrice($pv['discount']);?></strong>
+						</div>
+					</div>
+				</li>
+				<li>
+					<div class="row">
+						<div class="col-xs-6">
+							<em><?php __('front_amount_after_discount');?></em>
+						</div>
+						<div class="col-md-2 col-md-offset-4 col-xs-6 text-right">
+							<strong><?php echo pjCurrency::formatPrice($pv['subtotal_after']);?></strong>
+						</div>
+					</div>
+				</li>
+				<?php } ?>
 				<li>
 					<div class="row">
 						<div class="col-xs-6">
 							<em><?php __('front_tax');?></em>
-						</div><!-- /.col-md-6 -->
-	
+						</div>
 						<div class="col-md-2 col-md-offset-4 col-xs-6 text-right">
-							<strong><?php echo pjCurrency::formatPrice($tax);?></strong>
-						</div><!-- /.col-md-2 -->
-					</div><!-- /.row -->
+							<strong><?php echo pjCurrency::formatPrice($pv['tax']);?></strong>
+						</div>
+					</div>
 				</li>
-	
 				<li>
 					<div class="row">
 						<div class="col-xs-6">
 							<em><?php __('front_total');?></em>
-						</div><!-- /.col-md-6 -->
-	
+						</div>
 						<div class="col-md-2 col-md-offset-4 col-xs-6 text-right">
-							<strong><?php echo pjCurrency::formatPrice($total);?></strong>
-						</div><!-- /.col-md-2 -->
-					</div><!-- /.row -->
+							<strong><?php echo pjCurrency::formatPrice($pv['total']);?></strong>
+						</div>
+					</div>
 				</li>
-	
 				<li>
 					<div class="row">
 						<div class="col-xs-6">
 							<em><?php __('front_deposit_required');?></em>
-						</div><!-- /.col-md-6 -->
-	
+						</div>
 						<div class="col-md-2 col-md-offset-4 col-xs-6 text-right">
-							<strong><?php echo pjCurrency::formatPrice($deposit);?></strong>
-						</div><!-- /.col-md-2 -->
-					</div><!-- /.row -->
+							<strong><?php echo pjCurrency::formatPrice($pv['deposit']);?></strong>
+						</div>
+					</div>
 				</li>
 			</ul>
 		</div><!-- pjSbs-box -->

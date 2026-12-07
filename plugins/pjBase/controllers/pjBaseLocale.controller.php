@@ -446,7 +446,7 @@ class pjBaseLocale extends pjBase
 			    self::jsonResponse(array('status' => 'ERR', 'code' => 101, 'text' => 'Missing, empty or invalid parameters.'));
 			}
 			
-			$fids = pjMultiLangModel::factory()->updateMultiLang($this->_post->toI18n('i18n'), $this->_post->toInt('foreign_id'), 'pjBaseField');
+			$fids = pjMultiLangModel::factory()->updateMultiLang(pjAppController::cleanDeep($this->_post->toI18n('i18n')), $this->_post->toInt('foreign_id'), 'pjBaseField');
 			
 			self::jsonResponse(array('status' => 'OK', 'code' => 200, 'text' => 'Label has been saved.', 'f' => $fids));
 		}
@@ -472,7 +472,12 @@ class pjBaseLocale extends pjBase
 			    && $this->_post->toString('column')
 				&& $this->_get->toInt('id') > 0)
 			{
-			    $data = array($this->_post->toString('column') => $this->_post->toString('value'));
+			    $clean_value = pjAppController::cleanText($this->_post->toString('value'));
+			    if ($clean_value === '')
+			    {
+			        self::jsonResponse(array('status' => 'ERR', 'code' => 101, 'text' => 'Missing, empty or invalid parameters.'));
+			    }
+			    $data = array($this->_post->toString('column') => $clean_value);
 			    if ($this->_post->toString('column') == 'language_iso')
 				{
 				    $tmp = pjLocaleLanguageModel::factory()->where('t1.iso', $this->_post->toString('value'))->limit(1)->findAll()->getDataIndex(0);

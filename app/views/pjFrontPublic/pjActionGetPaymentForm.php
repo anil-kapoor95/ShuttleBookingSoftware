@@ -15,12 +15,26 @@
 			    if(isset($tpl['params']['plugin']) && !empty($tpl['params']['plugin']))
 			    {
 			        $payment_messages = __('payment_plugin_messages');
-			        ?>
-                    <p class="text-success text-center"><?php echo isset($payment_messages[$tpl['arr']['payment_method']]) ? $payment_messages[$tpl['arr']['payment_method']]: $front_messages[1];?></p>
-                    <?php
+			        $pay_out = '';
                     if (pjObject::getPlugin($tpl['params']['plugin']) !== NULL)
                     {
+                        ob_start();
                         $controller->requestAction(array('controller' => $tpl['params']['plugin'], 'action' => 'pjActionForm', 'params' => $tpl['params']));
+                        $pay_out = ob_get_clean();
+                    }
+                    if (strpos($pay_out, 'PJ_PAY_ERROR') === false)
+                    {
+                        ?>
+                        <p class="text-success text-center"><?php echo isset($payment_messages[$tpl['arr']['payment_method']]) ? $payment_messages[$tpl['arr']['payment_method']]: @$front_messages[1];?></p>
+                        <?php
+                        echo $pay_out;
+                    } else {
+                        /* the gateway could not be started: the booking is saved, the customer can retry or start over */
+                        echo $pay_out;
+                        ?>
+                        <input type="button" class="btn btn-primary pjSbsBtnRetryPayment" data-booking="<?php echo (int) $tpl['arr']['id'];?>" data-payment="<?php echo pjSanitize::html($tpl['arr']['payment_method']);?>" value="<?php __('front_btn_retry');?>" />
+                        <input type="button" class="btn btn-default pjSbsBtnStartOver" value="<?php __('front_btn_start_over')?>" />
+                        <?php
                     }
                 }else{
                     switch ($tpl['arr']['payment_method'])

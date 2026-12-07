@@ -207,6 +207,215 @@ class pjAppController extends pjBaseAppController
 		$str = preg_replace('/^-+|-+$/', '', $str);
 		return $str;
 	}
+	/**
+	 * Text from the customer: zero-width characters removed and trimmed (a name made of invisible characters is empty).
+	 */
+	public static function cleanText($v)
+	{
+		$v = preg_replace('/[\x{200B}-\x{200D}\x{2060}\x{FEFF}\x{00AD}]/u', '', (string) $v);
+		$r = preg_replace('/^[\s\p{Z}]+|[\s\p{Z}]+$/u', '', (string) $v);
+		return $r === NULL ? trim((string) $v) : $r;
+	}
+	
+	/**
+	 * Cleans every text of a multi-language field set (zero-width characters and surrounding whitespace removed)
+	 * and checks that the $required fields are filled for the first (lowest id) language.
+	 * Returns array(cleaned_array, ok).
+	 */
+	public static function cleanI18n($arr, $required)
+	{
+		if (!is_array($arr) || empty($arr))
+		{
+			return array(array(), false);
+		}
+		ksort($arr);
+		$blank = false;
+		foreach ($arr as $loc => $fields)
+		{
+			if (!is_array($fields)) { continue; }
+			foreach ($fields as $k => $v)
+			{
+				if (!is_array($v))
+				{
+					$arr[$loc][$k] = self::cleanText($v);
+					if ($arr[$loc][$k] === '' && trim((string) $v) !== '' ) { $blank = true; }
+					elseif ($arr[$loc][$k] === '' && (string) $v !== '') { $blank = true; }
+				}
+			}
+		}
+		$first = reset($arr);
+		$ok = !$blank;
+		foreach ($required as $k)
+		{
+			if (!isset($first[$k]) || $first[$k] === '') { $ok = false; }
+		}
+		return array($arr, $ok);
+	}
+	
+	/**
+	 * cleanText for every string inside an array (nested arrays too).
+	 */
+	public static function cleanDeep($v)
+	{
+		if (is_array($v))
+		{
+			foreach ($v as $k => $x) { $v[$k] = self::cleanDeep($x); }
+			return $v;
+		}
+		return is_string($v) ? self::cleanText($v) : $v;
+	}
+	
+	/**
+	 * A phone number: digits with an optional leading +, spaces, dots, dashes and brackets; 5 to 15 digits.
+	 */
+	public static function isValidPhone($v)
+	{
+		$v = (string) $v;
+		if (!preg_match('/^\+?[0-9][0-9\s().\-]{3,29}$/', $v))
+		{
+			return false;
+		}
+		$digits = strlen(preg_replace('/\D/', '', $v));
+		return $digits >= 5 && $digits <= 15;
+	}
+	
+	/**
+	 * Strict date check for a value typed in the site date format (impossible days such as 99.99.9999 are refused).
+	 * Returns the date as Y-m-d, or FALSE.
+	 */
+	public function strictDate($str)
+	{
+		$str = trim((string) $str);
+		$fmt = $this->option_arr['o_date_format'];
+		foreach (array('.', '-', '/') as $limiter)
+		{
+			if (strpos($fmt, $limiter) !== false)
+			{
+				$parts = explode($limiter, $str);
+				$keys = explode($limiter, $fmt);
+				if (count($parts) !== 3 || count($keys) !== 3)
+				{
+					return false;
+				}
+				$map = array();
+				foreach ($keys as $i => $k)
+				{
+					if (!preg_match('/^\d+$/', $parts[$i]))
+					{
+						return false;
+					}
+					$map[$k] = (int) $parts[$i];
+				}
+				$m = isset($map['m']) ? $map['m'] : (isset($map['n']) ? $map['n'] : 0);
+				$d = isset($map['d']) ? $map['d'] : (isset($map['j']) ? $map['j'] : 0);
+				$y = isset($map['Y']) ? $map['Y'] : 0;
+				if ($y < 1970 || $y > 2100 || !checkdate($m, $d, $y))
+				{
+					return false;
+				}
+				return sprintf('%04d-%02d-%02d', $y, $m, $d);
+			}
+		}
+		return false;
+	}
+	
+	/**
+	 * Checks on the server that a vehicle + departure time really can be booked for the current search:
+	 * the vehicle serves the route and has enough seats, the time is one of its timetable slots for that
+	 * date, it is not in the past and the slot still has seats left. Returns array(time, duration) or FALSE.
+	 * The duration always comes from the database, never from the browser.
+	 */
+	public function validateSlot($SEARCH, $line_id, $time, $is_return=false)
+	{
+		$line_id = (int) $line_id;
+		if ($line_id <= 0 || trim((string) $time) === '' || strtotime($time) === false)
+		{
+			return false;
+		}
+		$location_id = (int) $SEARCH['location_id'];
+		$dropoff_id = (int) $SEARCH['dropoff_id'];
+		$passengers = (int) $SEARCH['passengers'];
+		$traveling = $SEARCH['traveling'] == 'to' ? 'to' : 'from';
+		if ($is_return)
+		{
+			if (!isset($SEARCH['has_return']) || empty($SEARCH['return_date']))
+			{
+				return false;
+			}
+			$traveling = $traveling == 'from' ? 'to' : 'from';
+			$iso_date = $this->strictDate($SEARCH['return_date']);
+		} else {
+			$iso_date = $this->strictDate(@$SEARCH['booking_date']);
+		}
+		if ($iso_date === false || $passengers < 1)
+		{
+			return false;
+		}
+		$line = pjLineModel::factory()
+			->where('t1.id', $line_id)
+			->where('t1.location_id', $location_id)
+			->where('t1.seats >=', $passengers)
+			->where("(t1.id IN(SELECT `TLD`.line_id FROM `".pjLineDetailModel::factory()->getTable()."` AS `TLD` WHERE `TLD`.`location_id`='".$dropoff_id."'))")
+			->findAll()->getDataIndex(0);
+		if (empty($line))
+		{
+			return false;
+		}
+		$result = $this->pjActionGetLineDetails($line_id, $location_id, $dropoff_id, $traveling, $iso_date);
+		if (empty($result['timetable_arr']) || empty($result['line_detail_arr']))
+		{
+			return false;
+		}
+		$d = $result['line_detail_arr'];
+		$duration = (int) ($traveling == 'from' ? $d['duration_dropoff'] : $d['duration_pickup']);
+		$want = date('H:i', strtotime($time));
+		foreach (explode('|', $result['timetable_arr']['time']) as $t)
+		{
+			$ts = strtotime($t);
+			if ($ts === false)
+			{
+				continue;
+			}
+			if ($traveling == 'to')
+			{
+				$ts = $ts - ($duration * 60);
+			}
+			$iso_time = date('H:i', $ts);
+			if ($iso_time !== $want)
+			{
+				continue;
+			}
+			if (strtotime($iso_date . ' ' . $iso_time) < time())
+			{
+				return false;
+			}
+			$booked = 0;
+			$rows = pjBookingModel::factory()
+				->where('t1.location_id', $location_id)
+				->where('t1.dropoff_id', $dropoff_id)
+				->where('t1.status <>', 'cancelled')
+				->where("((t1.line_id=".$line_id." AND t1.booking_date='".$iso_date."') OR (t1.return_line_id=".$line_id." AND t1.return_date='".$iso_date."'))")
+				->findAll()->getData();
+			foreach ($rows as $r)
+			{
+				if ((int) $r['line_id'] === $line_id && $r['booking_date'] == $iso_date && date('H:i', strtotime($r['booking_time'])) == $iso_time)
+				{
+					$booked += (int) $r['passengers'];
+				}
+				if (!empty($r['return_time']) && (int) $r['return_line_id'] === $line_id && $r['return_date'] == $iso_date && date('H:i', strtotime($r['return_time'])) == $iso_time)
+				{
+					$booked += (int) $r['passengers'];
+				}
+			}
+			if ($booked + $passengers > (int) $line['seats'])
+			{
+				return false;
+			}
+			return array('time' => $iso_time, 'duration' => $duration);
+		}
+		return false;
+	}
+	
 	public function calcPrices($line_id, $location_id, $traveling, $passengers, $option_arr)
 	{
 		$sub_total = 0;
@@ -232,6 +441,81 @@ class pjAppController extends pjBaseAppController
 		}
 		return compact('sub_total', 'tax', 'total', 'deposit');
 	}
+	/**
+	 * Tax, total and deposit for an amount after the voucher discount. One place, so every screen
+	 * (checkout, confirm, saved booking, payment) calculates exactly the same way.
+	 */
+	public static function priceAfterDiscount($subtotal, $discount, $option_arr)
+	{
+		$subtotal_after = round(max(0, (float) $subtotal - (float) $discount), 2);
+		$tax = round($subtotal_after * (float) $option_arr['o_tax_payment'] / 100, 2);
+		$total = round($subtotal_after + $tax, 2);
+		$deposit = round($total * (float) $option_arr['o_deposit_payment'] / 100, 2);
+		return array('subtotal_after' => $subtotal_after, 'tax' => $tax, 'total' => $total, 'deposit' => $deposit);
+	}
+	
+	/**
+	 * Price of the whole booking (outbound + return) with the voucher, if any. The voucher is
+	 * validated here on the server every time: nothing coming from the browser is trusted.
+	 *
+	 * @param array       $STORE        Session store (line_id, return_line_id, time ...)
+	 * @param array       $SEARCH       Search data (passengers, dropoff_id, traveling, booking_date ...)
+	 * @param string|null $voucher_code Voucher code
+	 * @param string|null $email        Customer e-mail, when known (per-customer limit)
+	 * @param int         $exclude_booking_id Booking to ignore when counting voucher usage
+	 */
+	public function calcSummary($STORE, $SEARCH, $voucher_code=NULL, $email=NULL, $exclude_booking_id=0)
+	{
+		$passengers = !empty($SEARCH['passengers']) ? $SEARCH['passengers'] : 0;
+		$leg = $this->calcPrices($STORE['line_id'], $SEARCH['dropoff_id'], $SEARCH['traveling'], $passengers, $this->option_arr);
+		$sub_total = (float) $leg['sub_total'];
+		$line_ids = array((int) $STORE['line_id']);
+		if (isset($SEARCH['has_return']) && !empty($STORE['return_line_id']))
+		{
+			$return_leg = $this->calcPrices($STORE['return_line_id'], $SEARCH['dropoff_id'], $SEARCH['traveling'] == 'from' ? 'to' : 'from', $passengers, $this->option_arr);
+			$sub_total += (float) $return_leg['sub_total'];
+			$line_ids[] = (int) $STORE['return_line_id'];
+		}
+		$sub_total = round($sub_total, 2);
+		
+		$date = !empty($SEARCH['booking_date']) ? pjDateTime::formatDate($SEARCH['booking_date'], $this->option_arr['o_date_format']) : NULL;
+		$time = isset($STORE['time']) ? $STORE['time'] : NULL;
+		
+		$discount = 0;
+		$voucher = NULL;
+		$voucher_status = NULL;
+		$voucher_msg = NULL;
+		if ($voucher_code !== NULL && pjVoucherModel::normalize($voucher_code) !== '')
+		{
+			$check = pjVoucherModel::check($voucher_code, $line_ids, $date, $time, $sub_total, $email, $exclude_booking_id);
+			if ($check['status'] == 'OK')
+			{
+				$voucher = $check['voucher'];
+				$voucher_status = 'OK';
+				$discount = pjVoucherModel::discountFor($voucher, $sub_total);
+			} else {
+				$voucher_status = $check['error'];
+				$voucher_msg = pjVoucherModel::message($check['error'], $check['voucher']);
+			}
+		}
+		$after = self::priceAfterDiscount($sub_total, $discount, $this->option_arr);
+		
+		return array(
+			'sub_total' => $sub_total,
+			'discount' => $discount,
+			'subtotal_after' => $after['subtotal_after'],
+			'tax' => $after['tax'],
+			'total' => $after['total'],
+			'deposit' => $after['deposit'],
+			'voucher' => $voucher,
+			'voucher_id' => $voucher ? (int) $voucher['id'] : 0,
+			'voucher_code' => $voucher ? $voucher['code'] : NULL,
+			'voucher_status' => $voucher_status,
+			'voucher_msg' => $voucher_msg,
+			'line_ids' => $line_ids
+		);
+	}
+	
 	public function pjActionGetLineDetails($line_id, $location_id, $dropoff_id, $traveling, $booking_date)
 	{
 		$week_number = date('w', strtotime($booking_date));
@@ -286,6 +570,8 @@ class pjAppController extends pjBaseAppController
 	    $tax = pjCurrency::formatPrice($booking_arr['tax']);
 	    $total = pjCurrency::formatPrice($booking_arr['total']);
 	    $deposit = pjCurrency::formatPrice($booking_arr['deposit']);
+	    $voucher_code = !empty($booking_arr['voucher_code']) ? pjSanitize::html($booking_arr['voucher_code']) : NULL;
+	    $voucher_discount = !empty($booking_arr['discount']) && (float) $booking_arr['discount'] > 0 ? pjCurrency::formatPrice($booking_arr['discount']) : NULL;
 		
 		$booking_date = NULL;
 		if (isset($booking_arr['booking_date']) && !empty($booking_arr['booking_date']))
@@ -320,7 +606,7 @@ class pjAppController extends pjBaseAppController
 			'{UniqueID}', '{DateTime}', '{ReturnDateTime}', '{From}', '{To}', '{Line}', '{ReturnLine}',
 			'{Passengers}','{Distance}','{Duration}','{ReturnDuration}',
 			'{SubTotal}', '{Tax}', '{Total}', '{Deposit}', '{Notes}',
-			'{CancelURL}');
+			'{CancelURL}', '{VoucherCode}', '{Discount}');
 		$replace = array(
 			$title, $first_name, $last_name, $email, $password, $phone, $country, $city, $state, $zip, $address, pjSanitize::clean(@$booking_arr['c_company']),
 			pjSanitize::clean(@$booking_arr['c_airline_company']), pjSanitize::clean(@$booking_arr['c_flight_number']), $flight_time, $booking_arr['c_terminal'],
@@ -328,7 +614,7 @@ class pjAppController extends pjBaseAppController
 			@$booking_arr['uuid'], $booking_date, $return_date, $from, $to, @$booking_arr['line'], @$booking_arr['return_line'],
 			@$booking_arr['passengers'],$distance,$duration, $return_duration,
 			@$sub_total, @$tax, @$total, @$deposit, @$booking_arr['c_notes'],
-			$cancelURL);
+			$cancelURL, $voucher_code, $voucher_discount);
 
 		return compact('search', 'replace');
 	}

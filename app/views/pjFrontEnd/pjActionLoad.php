@@ -11,6 +11,26 @@ if(strpos($tpl['option_arr']['o_time_format'], 'A') > -1)
 {
 	$time_ampm = 2;
 }
+$hide_language = ($controller->_get->check('hide') && $controller->_get->toInt('hide') === 1) ? 1 : 0;
+$srv_parts = parse_url(PJ_INSTALL_URL);
+$srv_origin = (isset($srv_parts['scheme']) ? $srv_parts['scheme'] : 'http') . '://' . (isset($srv_parts['host']) ? $srv_parts['host'] : '') . (isset($srv_parts['port']) ? ':' . $srv_parts['port'] : '');
+$front_messages = array(
+	'load' => __('front_err_load', true),
+	'network' => __('front_err_network', true),
+	'vehicles' => __('front_err_vehicles', true),
+	'session' => __('front_err_session', true),
+	'retry' => __('front_btn_retry', true)
+);
+$init_locale = $controller->_get->toInt('locale') > 0 ? $controller->_get->toInt('locale') : (int) $controller->pjActionGetLocale();
+if ($init_locale > 0)
+{
+	// an unknown locale in the Install Code falls back to the current/default language
+	$init_locale_chk = pjLocaleModel::factory()->find($init_locale)->getData();
+	if (empty($init_locale_chk))
+	{
+		$init_locale = (int) $controller->pjActionGetLocale();
+	}
+}
 ?>
 <div id="pjWrapperShuttleBooking_<?php echo $theme;?>">
 	<div id="pjSbsContainer_<?php echo $index; ?>" class="container-fluid"></div>
@@ -158,6 +178,36 @@ var pjQ = pjQ || {},
 	"use strict";
 	
 	var isSafari = /Safari/.test(navigator.userAgent) && /Apple Computer/.test(navigator.vendor),
+	/* the booking form is embedded on another site than the one that serves it: cookies are not reliable there */
+	crossSite = (window.location.protocol + "//" + window.location.host) !== <?php echo json_encode($srv_origin); ?>,
+	frontMessages = <?php echo json_encode($front_messages); ?>,
+	loadFailed = false,
+	showLoadError = function () {
+		if (loadFailed) {
+			return;
+		}
+		loadFailed = true;
+		var box = document.getElementById("pjSbsContainer_<?php echo $index; ?>");
+		if (!box) {
+			return;
+		}
+		var wrap = document.createElement("div");
+		wrap.className = "alert alert-danger pjSbsLoadError";
+		wrap.setAttribute("role", "alert");
+		wrap.style.cssText = "margin:16px 0;padding:16px 18px;border:1px solid #e0a4a4;border-radius:10px;background:#fdf1f1;color:#8a1f1f;font-size:14px;line-height:1.5;";
+		wrap.appendChild(document.createTextNode(frontMessages.load));
+		var btn = document.createElement("button");
+		btn.type = "button";
+		btn.className = "btn btn-default pjSbsLoadRetry";
+		btn.style.cssText = "display:block;margin-top:12px;padding:8px 16px;cursor:pointer;";
+		btn.appendChild(document.createTextNode(frontMessages.retry));
+		btn.onclick = function () {
+			window.location.reload();
+		};
+		wrap.appendChild(btn);
+		box.innerHTML = "";
+		box.appendChild(wrap);
+	},
 		
 	loadCssHack = function(url, callback){
 		var link = document.createElement('link');
@@ -175,7 +225,15 @@ var pjQ = pjQ || {},
 		};
 		img.src = url;
 	},
+	/* every CSS/JS file of this server is requested with a millisecond timestamp, so it is always loaded fresh (no stale browser cache) */
+	bustCache = function (url) {
+		if (url.indexOf(options.server) !== 0) {
+			return url;
+		}
+		return url + (url.indexOf('?') > -1 ? '&' : '?') + 'v=' + new Date().getTime();
+	},
 	loadRemote = function(url, type, callback) {
+		url = bustCache(url);
 		if (type === "css" && isSafari) {
 			loadCssHack(url, callback);
 			return;
@@ -218,6 +276,11 @@ var pjQ = pjQ || {},
 				}
 			};
 		}
+		if (type == "js") {
+			element.onerror = function () {
+				showLoadError();
+			};
+		}
 		element[_attr] = url;
 		s.parentNode.insertBefore(element, s.nextSibling);
 	},
@@ -240,7 +303,9 @@ var pjQ = pjQ || {},
 		folder: "<?php echo PJ_INSTALL_URL; ?>",
 		theme: "<?php echo $theme;?>",
 		index: <?php echo $index; ?>,
-		locale: <?php echo $controller->_get->toInt('locale') > 0 ? $controller->_get->toInt('locale') : $controller->pjActionGetLocale(); ?>,
+		locale: <?php echo $init_locale; ?>,
+		hide: <?php echo $hide_language; ?>,
+		messages: frontMessages,
 		direction: "<?php echo $controller->_get->check('dir') ? $controller->_get->toString('dir') : $controller->getDirection(); ?>",
 		week_start: <?php echo (int) $tpl['option_arr']['o_week_start']; ?>,
 		mileage: "<?php echo (int) $tpl['option_arr']['o_mileage']; ?>",
@@ -256,7 +321,7 @@ var pjQ = pjQ || {},
 	$api_key = isset($tpl['option_arr']['o_google_maps_api_key']) && !empty($tpl['option_arr']['o_google_maps_api_key']) ? '&key=' . $tpl['option_arr']['o_google_maps_api_key'] : '';
 	?>
 	loadScript("<?php echo PJ_INSTALL_URL . $dm->getPath('storage_polyfill'); ?>storagePolyfill.min.js", function () {
-		if (isSafari) {
+		if (isSafari || crossSite) {
 			createSessionId();
 			options.session_id = getSessionId();
 		}else{
@@ -269,7 +334,11 @@ var pjQ = pjQ || {},
 						loadScript("<?php echo PJ_INSTALL_URL . $dm->getPath('pj_bootstrap_datetimepicker'); ?>moment-with-locales.min.js", function () {
 							loadScript("<?php echo PJ_INSTALL_URL . $dm->getPath('pj_bootstrap_datetimepicker'); ?>pjQuery.bootstrap-datetimepicker.min.js", function () {
 								loadScript("<?php echo PJ_INSTALL_URL . PJ_JS_PATH ?>pjFront.js", function () {
-									ShuttleBooking_<?php echo $index; ?> = ShuttleBooking(options);
+									try {
+										ShuttleBooking_<?php echo $index; ?> = ShuttleBooking(options);
+									} catch (e) {
+										showLoadError();
+									}
 								});
 							});
 						});

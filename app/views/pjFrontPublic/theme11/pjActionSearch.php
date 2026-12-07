@@ -17,7 +17,14 @@ $index = $controller->_get->toString('index');
 	<form id="pjSbsSearchForm_<?php echo $index;?>" action="#" method="post" class="pjSbsSearchForm">
 		<input type="hidden" name="sbs_search" value="1" />
 		<div id="pjSbsCalendarLocale" style="display: none;" data-months="<?php echo implode("_", $months);?>" data-days="<?php echo implode("_", $short_days);?>" data-fday="<?php echo $week_start;?>"></div>
-		<div class="pjSbs-box pjSbs-box-main">
+		<div class="pjSbs-box pjSbs-box-main pjSbs11-journey">
+	
+			<div class="pjSbs11-jhead">
+				<h2 class="pjSbs11-jt"><?php __('front_search_title');?></h2>
+				<p class="pjSbs11-js"><?php __('front_search_subtitle');?></p>
+			</div>
+			<div class="row">
+				<div class="col-md-6 col-xs-12">
 			<div class="pjSbs-action-controls">
 				<label class="pjSbs-action-radio<?php echo isset($SEARCH['traveling']) ? ($SEARCH['traveling'] == 'from' ? ' active' : NULL) : ' active';?>">
 					<input type="radio" name="traveling" value="from"<?php echo isset($SEARCH['traveling']) ? ($SEARCH['traveling'] == 'from' ? ' checked="checked"' : NULL) : ' checked="checked"';?>>
@@ -26,6 +33,7 @@ $index = $controller->_get->toString('index');
 	
 					<span></span>
 				</label><!-- /.pjSbs-action-radio -->
+				<b class="pjSbs11-switch" role="switch" aria-hidden="true"></b>
 	
 				<label class="pjSbs-action-radio<?php echo isset($SEARCH['traveling']) ? ($SEARCH['traveling'] == 'to' ? ' active' : NULL) : NULL;?>">
 					<input type="radio" name="traveling" value="to"<?php echo isset($SEARCH['traveling']) ? ($SEARCH['traveling'] == 'to' ? ' checked="checked"' : NULL) : NULL;?>>
@@ -35,9 +43,7 @@ $index = $controller->_get->toString('index');
 					<span></span>
 				</label><!-- /.pjSbs-action-radio -->
 			</div><!-- /.pjSbs-action-controls -->
-	
-			<div class="row">
-				<div class="col-md-6 col-xs-12">
+					<div class="pjSbs11-jroute">
 					<div class="form-group pjSbs11-fg">
 						<label><?php __('front_airport_terminal');?></label>
 				<?php
@@ -99,6 +105,7 @@ $index = $controller->_get->toString('index');
 	
 						<div class="help-block with-errors"><ul class="list-unstyled"></ul></div>
 					</div><!-- /.form-group -->
+					</div><!-- /.pjSbs11-jroute -->
 	
 					<div class="row">
 						<div class="col-xs-6">
@@ -161,7 +168,7 @@ $index = $controller->_get->toString('index');
 						<div class="col-sm-6 col-xs-12">
 							<label></label>
 							<input id="pjSbsDistanceField" name="distance" value="<?php echo isset($SEARCH['distance']) ? $SEARCH['distance'] : NULL;?>" type="hidden">
-							<input value="<?php __('front_btn_book');?>" class="btn btn-primary btn-block" type="submit">
+							<button type="submit" class="btn btn-primary btn-block pjSbs11-book"><?php __('front_btn_book');?><i class="pjSbs11-ico pjSbs11-ico-arrow"></i></button>
 						</div><!-- /.col-sm-3 -->
 					</div><!-- /.row -->
 				</div><!-- /.col-sm-6 -->

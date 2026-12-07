@@ -1,3 +1,12 @@
+<?php
+if (empty($tpl['arr']['merchant_id']))
+{
+	/* no PayPal client ID for the current mode: the PayPal buttons could never load */
+	error_log('pjPaypalExpress: client id is empty for ' . ((int) $tpl['arr']['is_test_mode'] === 1 ? 'sandbox' : 'live') . ' mode');
+	?><!--PJ_PAY_ERROR--><p class="text-danger text-center pjSbsPayError"><?php __('front_err_payment'); ?></p><?php
+	return;
+}
+?>
 <div id="paypal-button-container"></div>
 
 <script>
@@ -23,13 +32,35 @@
 				}
 			};
 		}
+		script.onerror = function () {
+			if (callback && typeof callback === "function") {
+				callback();
+			}
+		};
 		script.src = url;
 		(document.getElementsByTagName("head")[0] || document.getElementsByTagName("body")[0]).appendChild(script);
 	}
 	
+	function showPayError() {
+		var node = document.getElementById("paypal-button-container");
+		if (node && !node.getAttribute("data-err")) {
+			node.setAttribute("data-err", "1");
+			var p = document.createElement("p");
+			p.className = "text-danger text-center pjSbsPayError";
+			p.appendChild(document.createTextNode(<?php echo json_encode(__('front_err_payment', true)); ?>));
+			node.appendChild(p);
+		}
+	}
+
 	function paypalCallback() {
-		
+		if (!window.paypal) {
+			showPayError();
+			return;
+		}
 		paypal.Buttons({
+			onError: function (err) {
+				showPayError();
+			},
 			// Set up the transaction
 			createOrder: function(data, actions) {
 				return actions.order.create({

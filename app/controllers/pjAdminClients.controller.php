@@ -30,6 +30,32 @@ class pjAdminClients extends pjAdmin
         exit;
     }
     
+    /**
+     * Cleans the client form (zero-width characters, surrounding whitespace) and checks it on the server.
+     * Returns FALSE when a required field is empty / only spaces, the e-mail or phone is not valid.
+     */
+    private function clientClean($post)
+    {
+        foreach (array('title', 'fname', 'lname', 'email', 'phone', 'company', 'address', 'city', 'state', 'zip') as $k)
+        {
+            if (isset($post[$k]))
+            {
+                if (is_array($post[$k])) { return false; }
+                $raw_k = $post[$k];
+                $post[$k] = pjAppController::cleanText($post[$k]);
+                if ($post[$k] === '' && $raw_k !== '') { return false; }
+            }
+        }
+        foreach (array('title', 'fname', 'lname', 'email') as $k)
+        {
+            if (!isset($post[$k]) || $post[$k] === '') { return false; }
+        }
+        if (!filter_var($post['email'], FILTER_VALIDATE_EMAIL)) { return false; }
+        if (isset($post['phone']) && $post['phone'] !== '' && !pjAppController::isValidPhone($post['phone'])) { return false; }
+        if (isset($post['password']) && is_string($post['password']) && trim($post['password']) === '') { return false; }
+        return $post;
+    }
+    
     public function pjActionCreate()
     {
         $this->checkLogin();
@@ -40,7 +66,11 @@ class pjAdminClients extends pjAdmin
         }
         if (self::isPost() && $this->_post->toInt('client_create'))
         {
-            $post = $this->_post->raw();
+            $post = $this->clientClean($this->_post->raw());
+            if ($post === false)
+            {
+                pjUtil::redirect($_SERVER['PHP_SELF'] . "?controller=pjAdminClients&action=pjActionCreate&err=AC04");
+            }
             if($this->_post->check('status'))
             {
                 $post['status'] = 'T';
@@ -328,7 +358,11 @@ class pjAdminClients extends pjAdmin
         {
             $pjClientModel = pjClientModel::factory();
             $id = $this->_post->toInt('id');
-            $post = $this->_post->raw();
+            $post = $this->clientClean($this->_post->raw());
+            if ($post === false)
+            {
+                pjUtil::redirect(PJ_INSTALL_URL . "index.php?controller=pjAdminClients&action=pjActionUpdate&id=".$id."&err=AC04");
+            }
             $data = array();
             if($this->_post->check('status'))
             {
@@ -341,13 +375,13 @@ class pjAdminClients extends pjAdmin
             $pjClientModel->where('id', $id)->limit(1)->modifyAll($post);
             $client = $pjClientModel->reset()->find($id)->getData();
             $data['id'] = $client['foreign_id'];
-            $data['email'] = $this->_post->toString('email');
+            $data['email'] = $post['email'];
             $data['password'] = $this->_post->toString('password');
             $name_arr = array();
-            $name_arr[] = $this->_post->toString('fname');
-            $name_arr[] = $this->_post->toString('lname');
+            $name_arr[] = $post['fname'];
+            $name_arr[] = $post['lname'];
             $data['name'] = join(" ", $name_arr);
-            $data['phone'] = $this->_post->toString('phone');
+            $data['phone'] = isset($post['phone']) ? $post['phone'] : '';
             pjAuth::init($data)->updateUser();
             pjUtil::redirect(PJ_INSTALL_URL . "index.php?controller=pjAdminClients&action=pjActionUpdate&id=".$id."&err=AC01");
         }

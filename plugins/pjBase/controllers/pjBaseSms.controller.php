@@ -37,14 +37,14 @@ class pjBaseSms extends pjBase
                 $pjBaseOptionModel
                 ->limit(1)
                 ->modifyAll(array(
-                    'value' => $this->_post->toString('plugin_sms_api_username')
+                    'value' => pjAppController::cleanText($this->_post->toString('plugin_sms_api_username'))
                 ));
             } else {
                 $pjBaseOptionModel->setAttributes(array(
                     'foreign_id' => $this->getForeignId(),
                     'key' => 'plugin_sms_api_username',
                     'tab_id' => '99',
-                    'value' => $this->_post->toString('plugin_sms_api_username'),
+                    'value' => pjAppController::cleanText($this->_post->toString('plugin_sms_api_username')),
                     'type' => 'string',
                     'is_visible' => 0
                 ))->insert();
@@ -59,14 +59,14 @@ class pjBaseSms extends pjBase
                 $pjBaseOptionModel
                 ->limit(1)
                 ->modifyAll(array(
-                    'value' => $this->_post->toString('plugin_sms_api_key')
+                    'value' => pjAppController::cleanText($this->_post->toString('plugin_sms_api_key'))
                 ));
             } else {
                 $pjBaseOptionModel->setAttributes(array(
                     'foreign_id' => $this->getForeignId(),
                     'key' => 'plugin_sms_api_key',
                     'tab_id' => '99',
-                    'value' => $this->_post->toString('plugin_sms_api_key'),
+                    'value' => pjAppController::cleanText($this->_post->toString('plugin_sms_api_key')),
                     'type' => 'string',
                     'is_visible' => 0
                 ))->insert();
@@ -82,14 +82,14 @@ class pjBaseSms extends pjBase
                 $pjBaseOptionModel
                 ->limit(1)
                 ->modifyAll(array(
-                    'value' => $this->_post->toString('plugin_sms_country_code')
+                    'value' => pjAppController::cleanText($this->_post->toString('plugin_sms_country_code'))
                 ));
             } else {
                 $pjBaseOptionModel->setAttributes(array(
                     'foreign_id' => $this->getForeignId(),
                     'key' => 'plugin_sms_country_code',
                     'tab_id' => '99',
-                    'value' => $this->_post->toString('plugin_sms_country_code'),
+                    'value' => pjAppController::cleanText($this->_post->toString('plugin_sms_country_code')),
                     'type' => 'string',
                     'is_visible' => 0
                 ))->insert();
@@ -211,11 +211,11 @@ class pjBaseSms extends pjBase
         {
             self::jsonResponse(array('status' => 'ERR', 'code' => 100, 'title' => __('plugin_base_sms_failed_to_send', true), 'text' => __('plugin_base_sms_test_invalid_method', true)));
         }
-    	if(!$this->_post->toString('plugin_sms_api_username'))
+    	if(!pjAppController::cleanText($this->_post->toString('plugin_sms_api_username')))
         {
             self::jsonResponse(array('status' => 'ERR', 'code' => 101, 'title' => __('plugin_base_sms_failed_to_send', true), 'text' => __('plugin_base_sms_test_empty_username_key', true)));
         }
-        if(!$this->_post->toString('plugin_sms_api_key'))
+        if(!pjAppController::cleanText($this->_post->toString('plugin_sms_api_key')))
         {
             self::jsonResponse(array('status' => 'ERR', 'code' => 101, 'title' => __('plugin_base_sms_failed_to_send', true), 'text' => __('plugin_base_sms_test_empty_api_key', true)));
         }
@@ -232,7 +232,7 @@ class pjBaseSms extends pjBase
             {
                 if(strlen($number) < $this->_post->toInt('plugin_sms_phone_number_length'))
                 {
-                    $number = $this->_post->toString('plugin_sms_country_code') . $number;
+                    $number = pjAppController::cleanText($this->_post->toString('plugin_sms_country_code')) . $number;
                 }
             }
         }
@@ -240,8 +240,8 @@ class pjBaseSms extends pjBase
         
         $response = $pjSmsApi
 	        ->setType('unicode')
-	        ->setApiUsername($this->_post->toString('plugin_sms_api_username'))
-	        ->setApiKey($this->_post->toString('plugin_sms_api_key'))
+	        ->setApiUsername(pjAppController::cleanText($this->_post->toString('plugin_sms_api_username')))
+	        ->setApiKey(pjAppController::cleanText($this->_post->toString('plugin_sms_api_key')))
 	        ->setNumber($number)
 	        ->setText(__('plugin_base_sms_test_message', true))
 	        ->setSender(null)
@@ -274,11 +274,11 @@ class pjBaseSms extends pjBase
         {
             self::jsonResponse(array('status' => 'ERR', 'code' => 100, 'text' => __('plugin_base_sms_key_text_ARRAY_100',true)));
         }
-    	if(!$this->_post->toString('plugin_sms_api_username'))
+    	if(!pjAppController::cleanText($this->_post->toString('plugin_sms_api_username')))
         {
             self::jsonResponse(array('status' => 'ERR', 'code' => 101, 'text' => __('plugin_base_sms_key_text_ARRAY_102',true)));
         }
-        if(!$this->_post->toString('plugin_sms_api_key'))
+        if(!pjAppController::cleanText($this->_post->toString('plugin_sms_api_key')))
         {
             self::jsonResponse(array('status' => 'ERR', 'code' => 101, 'text' => __('plugin_base_sms_key_text_ARRAY_101',true)));
         }
@@ -287,7 +287,7 @@ class pjBaseSms extends pjBase
                 
         $headers = array(
 			"Content-type: application/json",
-		  	"Authorization: Basic ".base64_encode($this->_post->toString('plugin_sms_api_username') . ":" . $this->_post->toString('plugin_sms_api_key'))
+		  	"Authorization: Basic ".base64_encode(pjAppController::cleanText($this->_post->toString('plugin_sms_api_username')) . ":" . pjAppController::cleanText($this->_post->toString('plugin_sms_api_key')))
 		);
 		$response = $pjHttp->setHeaders($headers)
 			->setMethod('GET')

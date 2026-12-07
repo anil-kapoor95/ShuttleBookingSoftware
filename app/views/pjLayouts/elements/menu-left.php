@@ -12,6 +12,10 @@ $isScriptBookings = in_array($controller_name, array('pjAdminBookings'));
 $isScriptClientsController = in_array($controller_name, array('pjAdminClients'));
 $isScriptClientsIndex = $isScriptClientsController && in_array($action_name, array('pjActionIndex', 'pjActionCreate', 'pjActionUpdate'));
 
+// Vouchers
+$isScriptVouchersController = in_array($controller_name, array('pjAdminVouchers'));
+$isScriptVouchersIndex = $isScriptVouchersController && in_array($action_name, array('pjActionIndex', 'pjActionCreate', 'pjActionUpdate'));
+
 // Locations
 $isScriptLocationsController = in_array($controller_name, array('pjAdminLocations'));
 $isScriptLocationsIndex = $isScriptLocationsController && in_array($action_name, array('pjActionIndex', 'pjActionCreate', 'pjActionUpdate'));
@@ -42,6 +46,9 @@ $hasAccessScriptBookings = pjAuth::factory('pjAdminBookings', 'pjActionIndex')->
 // Permissions - Clients
 $hasAccessScriptClients            = pjAuth::factory('pjAdminClients')->hasAccess();
 $hasAccessScriptClientsIndex       = pjAuth::factory('pjAdminClients', 'pjActionIndex')->hasAccess();
+
+// Permissions - Vouchers
+$hasAccessScriptVouchers            = pjAuth::factory('pjAdminVouchers')->hasAccess();
 
 // Permissions - Locations
 $hasAccessScriptLocations            = pjAuth::factory('pjAdminLocations')->hasAccess();
@@ -85,6 +92,11 @@ $hasAccessScriptOptionsNotifications    = pjAuth::factory('pjAdminOptions', 'pjA
 <?php if ($hasAccessScriptLocations): ?>
     <li<?php echo $isScriptLocationsIndex ? ' class="active"' : NULL; ?>>
         <a href="<?php echo $_SERVER['PHP_SELF']; ?>?controller=pjAdminLocations&amp;action=pjActionIndex"><i class="fa fa-map-marker"></i> <span class="nav-label"><?php __('menuLocations');?></span></a>
+    </li>
+<?php endif; ?>
+<?php if ($hasAccessScriptVouchers): ?>
+    <li<?php echo $isScriptVouchersIndex ? ' class="active"' : NULL; ?>>
+        <a href="<?php echo $_SERVER['PHP_SELF']; ?>?controller=pjAdminVouchers&amp;action=pjActionIndex"><i class="fa fa-ticket"></i> <span class="nav-label"><?php __('menuVouchers');?></span></a>
     </li>
 <?php endif; ?>
 

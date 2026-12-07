@@ -81,10 +81,104 @@ var jQuery_1_8_2 = jQuery_1_8_2 || $.noConflict();
 			{
 				$('.clientRequired').addClass('required');
 			}
-			$frmCreateBooking.validate({
-				
+			// whitespace-only text is the same as empty text
+			var requiredMethod = $.validator.methods.required;
+			$.validator.methods.required = function (value, element, param) {
+				if (typeof value === 'string' && element.nodeName.toLowerCase() !== 'select' && element.type !== 'checkbox' && element.type !== 'radio')
+				{
+					value = value.replace(/^[\s\u00A0\u2000-\u200B\u3000\uFEFF]+|[\s\u00A0\u2000-\u200B\u3000\uFEFF]+$/g, '');
+				}
+				return requiredMethod.call(this, value, element, param);
+			};
+			var emailMethod = $.validator.methods.email;
+			$.validator.methods.email = function (value, element) {
+				return emailMethod.call(this, typeof value === 'string' ? value.replace(/^[\s\u00A0\u2000-\u200B\u3000\uFEFF]+|[\s\u00A0\u2000-\u200B\u3000\uFEFF]+$/g, '') : value, element);
+			};
+			// the client fields that belong to the hidden client switch are not mandatory
+			$('.new-client-area:hidden .fdRequired').removeClass('required');
+			$('.current-client-area:visible .fdRequired').addClass('required');
+			
+			
+			$(document).on('click', '#enq_voucher_apply', function (e) {
+				e.preventDefault();
+				var code = enqTrimValue($('#enq_voucher_input').val());
+				$('#enq_voucher_input').val(code);
+				if (code === '')
+				{
+					voucherMsg(myLabel.voucher_empty, false);
+					return;
+				}
+				var arr = $enqForm.serializeArray().filter(function (x) { return x.name !== 'voucher_code'; });
+				arr.push({name: 'voucher_code', value: code});
+				$.post("index.php?controller=pjAdminBookings&action=pjActionGetPrices", $.param(arr)).done(function (res) {
+					if (res.voucher_status === 'OK')
+					{
+						voucherSetApplied(res.voucher_code);
+						enqFinish(res);
+						voucherMsg(myLabel.voucher_applied, true);
+					}else{
+						voucherMsg(res.voucher_msg, false);
+					}
+				});
+			}).on('click', '#enq_voucher_remove', function (e) {
+				e.preventDefault();
+				voucherSetApplied('');
+				$('#enq_voucher_input').val('');
+				calPrice(function () { voucherMsg(myLabel.voucher_removed, true); });
+			}).on('keydown', '#enq_voucher_input', function (e) {
+				if (e.which === 13) { e.preventDefault(); $('#enq_voucher_apply').trigger('click'); }
+			}).on('input', '#enq_voucher_input', function () {
+				voucherMsg('');
+			}).on('blur', 'input[type=text].form-control[name^="c_"], input[name="c_email"]', function () {
+				var v = $(this).val();
+				if (v !== enqTrimValue(v)) { $(this).val(enqTrimValue(v)); }
 			});
-			$frmUpdateBooking.validate({
+			
+			var enqOptions = {
+				ignore: "",
+				errorPlacement: function (error, element) {
+					if (element.hasClass('select-item') && element.next('.select2').length) { error.insertAfter(element.next('.select2')); }
+					else if (element.parent('.input-group').length) { error.insertAfter(element.parent()); }
+					else { error.insertAfter(element); }
+				},
+				invalidHandler: function (e, validator) {
+					if (validator.errorList.length) { enqShowTab($(validator.errorList[0].element)); }
+				},
+				submitHandler: function (form) {
+					enqClearErrors();
+					var typed = enqTrimValue($('#enq_voucher_input').val());
+					if (typed !== '' && $('#voucher_code').val() === '')
+					{
+						enqShowTab($('#enq_voucher_input'));
+						voucherMsg(myLabel.voucher_unapplied, false);
+						return false;
+					}
+					$enqForm.find('input[name^="c_"]').each(function () { $(this).val(enqTrimValue($(this).val())); });
+					$.post("index.php?controller=pjAdminBookings&action=pjActionCheckEnquiry", $enqForm.serialize()).done(function (res) {
+						if (res.status === 'OK')
+						{
+							form.submit();
+							return;
+						}
+						var first = null;
+						$.each(res.errors, function (k, msg) {
+							if (k === 'voucher')
+							{
+								voucherSetApplied('');
+								voucherMsg(msg, false);
+								calPrice();
+								return;
+							}
+							var $el = $('#' + k);
+							if ($el.length) { enqShowError($el, msg); if (!first) { first = $el; } }
+						});
+						if (first) { enqShowTab(first); }
+					});
+					return false;
+				}
+			};
+			$frmCreateBooking.validate($.extend({}, enqOptions));
+			$frmUpdateBooking.validate($.extend({}, enqOptions, {
 				rules:{
 					uuid: {
 						required: true,
@@ -95,8 +189,8 @@ var jQuery_1_8_2 = jQuery_1_8_2 || $.noConflict();
 					uuid: {
 						remote: myLabel.duplicated_id
 					}
-				},
-			});
+				}
+			}));
 			
 			if($(".touchspin3").length > 0)
 			{
@@ -119,7 +213,12 @@ var jQuery_1_8_2 = jQuery_1_8_2 || $.noConflict();
 			
 	        if ($('.datepick').length > 0) {
 	        	$('.datepick').datepicker({autoclose: true}).on('changeDate', function (selected) {
-	        		
+	        		var id = $(this).attr('id');
+	        		if (id === 'booking_date' || id === 'return_date')
+	        		{
+	        			// the voucher depends on the dates: check the amounts and the voucher again
+	        			calPrice();
+	        		}
 	            });
 	        }
 	        if (select2 && $(".select-item").length) {
@@ -326,9 +425,12 @@ var jQuery_1_8_2 = jQuery_1_8_2 || $.noConflict();
 				$('#sub_total').attr("data-return_price", '0');
 			}
 			calPrice();
+		}).on("change", "#booking_time, #return_time", function (e) {
+			calPrice();
 		}).on("change", "#passengers", function (e) {
 			calPrice();
 		}).on("change", ".onoffswitch-client .onoffswitch-checkbox", function (e) {
+			$('label.enq-err').remove();
 			if ($(this).prop('checked')) {
                 $('.current-client-area').hide();
                 $('.current-client-area').find('.fdRequired').removeClass('required');
@@ -486,7 +588,67 @@ var jQuery_1_8_2 = jQuery_1_8_2 || $.noConflict();
 				calPrice();
 			});	
 		}
-		function calPrice()
+		var $enqForm = $frmCreateBooking.length > 0 ? $frmCreateBooking : $frmUpdateBooking;
+		function enqTrimValue(v)
+		{
+			return v.replace(/^[\s\u00A0\u2000-\u200B\u3000\uFEFF]+|[\s\u00A0\u2000-\u200B\u3000\uFEFF]+$/g, '');
+		}
+		function enqClearErrors()
+		{
+			$enqForm.find('label.enq-err').remove();
+		}
+		function enqShowError($el, msg)
+		{
+			var $after = $el;
+			if ($el.hasClass('select-item') && $el.next('.select2').length) { $after = $el.next('.select2'); }
+			$('<label class="error enq-err" for="' + ($el.attr('id') || '') + '"></label>').text(msg).insertAfter($after);
+		}
+		function enqShowTab($el)
+		{
+			var pane = $el.closest('.tab-pane').attr('id');
+			if (pane) { $('a[href="#' + pane + '"]').tab('show'); }
+		}
+		function voucherMsg(msg, ok)
+		{
+			var $m = $('#enq_voucher_msg');
+			if (!msg) { $m.hide().text(''); return; }
+			$m.removeClass('text-danger text-success').addClass(ok ? 'text-success' : 'text-danger').text(msg).show();
+		}
+		function voucherSetApplied(code)
+		{
+			$('#voucher_code').val(code);
+			if (code)
+			{
+				$('#enq_voucher_input').val(code).prop('readonly', true);
+				$('#enq_voucher_apply').hide();
+				$('#enq_voucher_remove').show();
+			}else{
+				$('#enq_voucher_input').prop('readonly', false);
+				$('#enq_voucher_apply').show();
+				$('#enq_voucher_remove').hide();
+			}
+		}
+		function enqFinish(res)
+		{
+			$('#sub_total').val(res.sub_total);
+			$('#tax').val(res.tax);
+			$('#total').val(res.total);
+			$('#deposit').val(res.deposit);
+			$('#sub_total_label').html(res.sub_total_format);
+			$('#tax_label').html(res.tax_format);
+			$('#total_label').html(res.total_format);
+			$('#deposit_label').html(res.deposit_format);
+			if (parseFloat(res.discount) > 0)
+			{
+				$('#discount_label').html('-' + res.discount_format);
+				$('#after_label').html(res.subtotal_after_format);
+				$('#enq_discount_row, #enq_after_row').show();
+			}else{
+				$('#enq_discount_row, #enq_after_row').hide();
+			}
+		}
+		
+		function calPrice(callback)
 		{
 			var $form = null;
 			if($frmCreateBooking.length > 0)
@@ -497,34 +659,18 @@ var jQuery_1_8_2 = jQuery_1_8_2 || $.noConflict();
 			{
 				$form = $frmUpdateBooking;
 			}
-			var price_per_person = 0;
-			var return_price_per_person = 0;
-			
-			var attr_price = $('#sub_total').attr('data-price');
-			var attr_return_price = $('#sub_total').attr('data-return_price');
-			
-			if (typeof attr_price !== 'undefined' && attr_price !== false) 
-			{
-				price_per_person = attr_price;
-			}
-			if (typeof attr_return_price !== 'undefined' && attr_return_price !== false) 
-			{
-				return_price_per_person = attr_price;
-			}
-			
-			$form.find('input[name="price_per_person"]').val(price_per_person);
-			$form.find('input[name="return_price_per_person"]').val(return_price_per_person);
+			if (!$form) { return; }
 			
 			$.post("index.php?controller=pjAdminBookings&action=pjActionGetPrices", $form.serialize()).done(function (data) {
-				$('#sub_total').val(data.sub_total);
-				$('#tax').val(data.tax);
-				$('#total').val(data.total);
-				$('#deposit').val(data.deposit);
-				
-				$('#sub_total_label').html(data.sub_total_format);
-				$('#tax_label').html(data.tax_format);
-				$('#total_label').html(data.total_format);
-				$('#deposit_label').html(data.deposit_format);
+				if ($('#voucher_code').val() !== '' && data.voucher_status !== 'OK')
+				{
+					// the booking changed and the voucher is not valid any more
+					voucherSetApplied('');
+					$('#enq_voucher_input').val('');
+					voucherMsg((data.voucher_msg ? data.voucher_msg + ' ' : '') + myLabel.voucher_dropped, false);
+				}
+				enqFinish(data);
+				if (typeof callback === 'function') { callback(); }
 			});
 		}
 		

@@ -105,6 +105,8 @@ $bodies = __('error_bodies', true);
                             <div><small>{Tax}</small></div>
                             <div><small>{Total}</small></div>
                             <div><small>{Deposit}</small></div>
+                            <div><small>{VoucherCode}</small></div>
+                            <div><small>{Discount}</small></div>
                             <div><small>{Airline}</small></div>
                             <div><small>{FlightNumber}</small></div>
                             <div><small>{ArrivalTime}</small></div>

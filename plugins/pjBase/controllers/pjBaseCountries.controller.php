@@ -108,6 +108,20 @@ class pjBaseCountries extends pjBase
 		{
 		    $data = array();
 		    $post = $this->_post->raw();
+		    list($ci18n, $c_ok) = pjAppController::cleanI18n(isset($post['i18n']) ? $post['i18n'] : array(), array('name'));
+		    $a2 = isset($post['alpha_2']) ? strtoupper(pjAppController::cleanText($post['alpha_2'])) : '';
+		    $a3 = isset($post['alpha_3']) ? strtoupper(pjAppController::cleanText($post['alpha_3'])) : '';
+		    if (!preg_match('/^[A-Z]{2}$/', $a2) || !preg_match('/^[A-Z]{3}$/', $a3))
+		    {
+		        $c_ok = false;
+		    }
+		    $post['alpha_2'] = $a2;
+		    $post['alpha_3'] = $a3;
+		    if (!$c_ok)
+		    {
+		        pjUtil::redirect(PJ_INSTALL_URL . "index.php?controller=pjBaseCountries&action=pjActionIndex&err=PCY04");
+		    }
+		    $post['i18n'] = $ci18n;
 		    $data['status'] = $this->_post->check('status') ? 'T' : 'F';
 		    $id = pjBaseCountryModel::factory(array_merge($post, $data))->insert()->getInsertId();
 		    if ($id !== false && (int) $id > 0)
@@ -149,6 +163,20 @@ class pjBaseCountries extends pjBase
 		{
 		    $data = array();
 		    $post = $this->_post->raw();
+		    list($ci18n, $c_ok) = pjAppController::cleanI18n(isset($post['i18n']) ? $post['i18n'] : array(), array('name'));
+		    $a2 = isset($post['alpha_2']) ? strtoupper(pjAppController::cleanText($post['alpha_2'])) : '';
+		    $a3 = isset($post['alpha_3']) ? strtoupper(pjAppController::cleanText($post['alpha_3'])) : '';
+		    if (!preg_match('/^[A-Z]{2}$/', $a2) || !preg_match('/^[A-Z]{3}$/', $a3))
+		    {
+		        $c_ok = false;
+		    }
+		    $post['alpha_2'] = $a2;
+		    $post['alpha_3'] = $a3;
+		    if (!$c_ok)
+		    {
+		        pjUtil::redirect(PJ_INSTALL_URL . "index.php?controller=pjBaseCountries&action=pjActionIndex&err=PCY04");
+		    }
+		    $post['i18n'] = $ci18n;
 		    $data['status'] = $this->_post->check('status') ? 'T' : 'F';
 		    pjBaseCountryModel::factory()->where('id', $this->_post->toInt('id'))->limit(1)->modifyAll(array_merge($post, $data));
 		    if (isset($post['i18n']))

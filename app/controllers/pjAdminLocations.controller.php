@@ -17,10 +17,14 @@ class pjAdminLocations extends pjAdmin
 	    }
 	    if (self::isPost() && $this->_post->toInt('action_create'))
 	    {
+	        list($i18n_arr, $i18n_ok) = pjAppController::cleanI18n($this->_post->toI18n('i18n'), array('title', 'address'));
+	        if (!$i18n_ok)
+	        {
+	            pjUtil::redirect($_SERVER['PHP_SELF'] . "?controller=pjAdminLocations&action=pjActionCreate&err=AL04");
+	        }
 	        $id = pjLocationModel::factory($this->_post->raw())->insert()->getInsertId();
 	        if ($id !== false && (int) $id > 0)
 	        {
-	            $i18n_arr = $this->_post->toI18n('i18n');
 	            if (!empty($i18n_arr))
 	            {
 	                pjMultiLangModel::factory()->saveMultiLang($i18n_arr, $id, 'pjLocation');
@@ -215,8 +219,12 @@ class pjAdminLocations extends pjAdmin
 	    }
 	    if (self::isPost() && $this->_post->toInt('action_update'))
 	    {
-	        pjLocationModel::factory()->set('id', $this->_post->toString('id'))->modify($this->_post->raw());
-	        $i18n_arr = $this->_post->toI18n('i18n');
+	        list($i18n_arr, $i18n_ok) = pjAppController::cleanI18n($this->_post->toI18n('i18n'), array('title', 'address'));
+	        if (!$i18n_ok)
+	        {
+	            pjUtil::redirect($_SERVER['PHP_SELF'] . "?controller=pjAdminLocations&action=pjActionUpdate&id=" . $this->_post->toInt('id') . "&err=AL04");
+	        }
+	        pjLocationModel::factory()->set('id', $this->_post->toInt('id'))->modify($this->_post->raw());
 	        if (!empty($i18n_arr))
 	        {
 	            pjMultiLangModel::factory()->updateMultiLang($i18n_arr, $this->_post->toInt('id'), 'pjLocation');

@@ -220,8 +220,14 @@ class pjStripe extends pjStripeAppController
 			{
 				$this->set('session_id', $result['id']);
 			}
+			if (!empty($result['url']))
+			{
+				$this->set('checkout_url', $result['url']);
+			}
 		} catch (Exception $e) {
-			//echo $e->getMessage();
+			/* the customer must not be left on a blank "Redirecting..." screen: log the reason and tell the view */
+			error_log('pjStripe createSession failed: ' . $e->getMessage());
+			$this->set('stripe_error', true);
 		}
 		
 		$this->set('arr', $params);

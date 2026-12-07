@@ -6,6 +6,36 @@ if (!defined("ROOT_PATH"))
 }
 class pjAdminLines extends pjAdmin
 {
+	/**
+	 * Server-side check of the vehicle form: a title (not only spaces), at least 1 seat, a pickup location
+	 * and numeric (not blank) durations and prices. Returns the cleaned i18n array, or FALSE.
+	 */
+	private function lineCheck()
+	{
+		list($i18n_arr, $ok) = pjAppController::cleanI18n($this->_post->toI18n('i18n'), array('title'));
+		$raw = $this->_post->raw();
+		$seats = isset($raw['seats']) ? trim((string) $raw['seats']) : '';
+		if (!$ok || !preg_match('/^\d{1,4}$/', $seats) || (int) $seats < 1 || (int) $this->_post->toInt('location_id') <= 0)
+		{
+			return false;
+		}
+		foreach ($this->_post->toArray('pd_id') as $k => $loc)
+		{
+			if ((int) $loc <= 0) { return false; }
+			foreach (array('duration_pickup', 'duration_dropoff') as $f)
+			{
+				$v = isset($raw[$f][$k]) ? trim((string) $raw[$f][$k]) : '';
+				if (!preg_match('/^\d{1,5}$/', $v)) { return false; }
+			}
+			foreach (array('price_pickup', 'price_dropoff') as $f)
+			{
+				$v = isset($raw[$f][$k]) ? trim((string) $raw[$f][$k]) : '';
+				if (!preg_match('/^\d{1,8}(\.\d{1,2})?$/', $v)) { return false; }
+			}
+		}
+		return $i18n_arr;
+	}
+	
 	public function pjActionCreate()
 	{
 	    $this->checkLogin();
@@ -21,12 +51,17 @@ class pjAdminLines extends pjAdmin
 	    }
 	    if (self::isPost() && $this->_post->toInt('action_create'))
 	    {
+	        $clean_i18n = $this->lineCheck();
+	        if ($clean_i18n === false)
+	        {
+	            pjUtil::redirect($_SERVER['PHP_SELF'] . "?controller=pjAdminLines&action=pjActionCreate&err=ALN04");
+	        }
 	        $post_data = $this->_post->raw();
 	        $pjLineModel = pjLineModel::factory();
 	        $id = $pjLineModel->setAttributes($post_data)->insert()->getInsertId();
 	        if ($id !== false && (int) $id > 0)
 	        {
-	            $i18n_arr = $this->_post->toI18n('i18n');
+	            $i18n_arr = $clean_i18n;
 	            if (!empty($i18n_arr))
 	            {
 	                pjMultiLangModel::factory()->saveMultiLang($i18n_arr, $id, 'pjLine');
@@ -431,8 +466,13 @@ class pjAdminLines extends pjAdmin
 	                pjUtil::redirect($_SERVER['PHP_SELF'] . "?controller=pjAdminLines&action=pjActionUpdate&id=".$id."&err=ALN10");
 	            }
 	        }
+	        $clean_i18n = $this->lineCheck();
+	        if ($clean_i18n === false)
+	        {
+	            pjUtil::redirect($_SERVER['PHP_SELF'] . "?controller=pjAdminLines&action=pjActionUpdate&id=".$id."&err=ALN04");
+	        }
 	        $pjLineModel->reset()->where('id', $id)->limit(1)->modifyAll(array_merge($this->_post->raw(), $data));
-	        $i18n_arr = $this->_post->toI18n('i18n');
+	        $i18n_arr = $clean_i18n;
 	        if (!empty($i18n_arr))
 	        {
 	            pjMultiLangModel::factory()->updateMultiLang($i18n_arr, $this->_post->toInt('id'), 'pjLine');

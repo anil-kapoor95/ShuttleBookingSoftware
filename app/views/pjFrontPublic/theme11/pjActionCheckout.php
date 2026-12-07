@@ -23,7 +23,7 @@ $t11field = function($name, $opt, $label, $icon, $formKey, $clientKey, $extra = 
 include_once dirname(__FILE__) . '/../elements/header.php';
 ?>
 <div class="pjSbs-body pjSbs11-checkout">
-	<form id="pjSbsCheckoutForm_<?php echo $index;?>" action="#" method="post" class="pjTbsCheckoutForm">
+	<form id="pjSbsCheckoutForm_<?php echo $index;?>" action="#" method="post" autocomplete="off" class="pjTbsCheckoutForm">
 		<input type="hidden" name="sbs_checkout" value="1" />
 		<div class="pjSbs11-cgrid">
 			<div class="pjSbs11-main">
@@ -177,7 +177,7 @@ include_once dirname(__FILE__) . '/../elements/header.php';
 				</div>
 			</div>
 			<div class="pjSbs11-side">
-				<?php include dirname(__FILE__) . '/elements/transfer.php'; ?>
+				<div class="pjSbsPriceBox" id="pjSbsPriceBox_<?php echo $index;?>"><?php include dirname(__FILE__) . '/elements/pricebox.php'; ?></div>
 				<?php
 				if(in_array($O['o_bf_include_airline_company'], array(2, 3)) || in_array($O['o_bf_include_flight_number'], array(2, 3)) || in_array($O['o_bf_include_flight_time'], array(2, 3)) || in_array($O['o_bf_include_terminal'], array(2, 3)))
 				{

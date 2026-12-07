@@ -28,6 +28,7 @@ $short_days = __('short_days', true);
 					<input type="hidden" id="tax" name="tax" value="" />
 					<input type="hidden" id="total" name="total" value="" />
 					<input type="hidden" id="deposit" name="deposit" value="" />
+					<input type="hidden" id="voucher_code" name="voucher_code" value="<?php echo pjSanitize::html('');?>" />
 					
 					<input type="hidden" id="price_per_person" name="price_per_person" value="" />
 					<input type="hidden" id="return_price_per_person" name="return_price_per_person" value="" />
@@ -378,7 +379,7 @@ $short_days = __('short_days', true);
                                             <div class="form-group">
                                                 <label class="control-label"><?php __('lblBookingFname'); ?></label>
         
-                                                <input type="text" name="c_fname" id="c_fname" class="form-control<?php echo $tpl['option_arr']['o_bf_include_fname'] == 3 ? ' fdRequired required' : NULL; ?>" data-msg-required="<?php __('tr_field_required', false, true);?>"/>
+                                                <input type="text" name="c_fname" id="c_fname" class="form-control<?php echo in_array((int) $tpl['option_arr']['o_bf_include_fname'], array(2, 3)) ? ' fdRequired required' : NULL; ?>" data-msg-required="<?php __('tr_field_required', false, true);?>"/>
                                             </div>
                                         </div><!-- /.col-md-3 -->
         							    <?php
@@ -391,7 +392,7 @@ $short_days = __('short_days', true);
                                             <div class="form-group">
                                                 <label class="control-label"><?php __('lblBookingLname'); ?></label>
         
-                                                <input type="text" name="c_lname" id="c_lname" class="form-control<?php echo $tpl['option_arr']['o_bf_include_lname'] == 3 ? ' fdRequired required' : NULL; ?>" data-msg-required="<?php __('tr_field_required', false, true);?>"/>
+                                                <input type="text" name="c_lname" id="c_lname" class="form-control<?php echo in_array((int) $tpl['option_arr']['o_bf_include_lname'], array(2, 3)) ? ' fdRequired required' : NULL; ?>" data-msg-required="<?php __('tr_field_required', false, true);?>"/>
                                             </div>
                                         </div><!-- /.col-md-3 -->
         							    <?php
@@ -404,7 +405,7 @@ $short_days = __('short_days', true);
                                             <div class="form-group">
                                                 <label class="control-label"><?php __('lblBookingEmail'); ?></label>
         
-                                                <input type="text" name="c_email" id="c_email" class="form-control email<?php echo $tpl['option_arr']['o_bf_include_email'] == 3 ? ' fdRequired required' : NULL; ?>" data-msg-required="<?php __('tr_field_required', false, true);?>"/>
+                                                <input type="text" name="c_email" id="c_email" class="form-control email<?php echo in_array((int) $tpl['option_arr']['o_bf_include_email'], array(2, 3)) ? ' fdRequired required' : NULL; ?>" data-msg-required="<?php __('tr_field_required', false, true);?>"/>
                                             </div>
                                         </div><!-- /.col-md-3 -->
         							    <?php
@@ -429,7 +430,7 @@ $short_days = __('short_days', true);
                                             <div class="form-group">
                                                 <label class="control-label"><?php __('lblBookingPassword'); ?></label>
         
-                                                <input type="password" name="c_password" id="c_password" class="form-control<?php echo $tpl['option_arr']['o_bf_include_email'] == 3 ? ' fdRequired required' : NULL; ?>" data-msg-required="<?php __('tr_field_required', false, true);?>"/>
+                                                <input type="password" name="c_password" id="c_password" class="form-control<?php echo in_array((int) $tpl['option_arr']['o_bf_include_email'], array(2, 3)) ? ' fdRequired required' : NULL; ?>" data-msg-required="<?php __('tr_field_required', false, true);?>"/>
                                             </div>
                                         </div><!-- /.col-md-3 -->
         							    <?php
@@ -454,7 +455,7 @@ $short_days = __('short_days', true);
                                             <div class="form-group">
                                                 <label class="control-label"><?php __('lblBookingPhone'); ?></label>
         
-                                                <input type="text" name="c_phone" id="c_phone" class="form-control<?php echo $tpl['option_arr']['o_bf_include_phone'] == 3 ? ' fdRequired required' : NULL; ?>" data-msg-required="<?php __('tr_field_required', false, true);?>"/>
+                                                <input type="text" name="c_phone" id="c_phone" class="form-control<?php echo in_array((int) $tpl['option_arr']['o_bf_include_phone'], array(2, 3)) ? ' fdRequired required' : NULL; ?>" data-msg-required="<?php __('tr_field_required', false, true);?>"/>
                                             </div>
                                         </div><!-- /.col-md-3 -->
         							    <?php
@@ -755,10 +756,11 @@ $short_days = __('short_days', true);
                     </p>
                 </div>
                 <div class="panel-body">
-                        
+                    <?php include dirname(__FILE__) . '/elements/voucher_box.php'; ?>
                     <p class="lead m-b-md">
                         <?php __('lblSubTotal');?>: <span id="sub_total_label" class="pull-right"><?php echo pjCurrency::formatPrice(0);?></span>
                     </p>
+                    <?php include dirname(__FILE__) . '/elements/voucher_rows.php'; ?>
                     <p class="lead m-b-md">
                         <?php __('lblTax');?>: <span id="tax_label" class="pull-right"><?php echo pjCurrency::formatPrice(0);?></span>
                     </p>
@@ -788,5 +790,10 @@ myLabel.choose = <?php x__encode('lblChoose'); ?>;
 myLabel.maximum = <?php echo x__encode('lblMaximum', true, false)?>;
 myLabel.positive_number = <?php x__encode('lblPositiveNumber'); ?>;
 myLabel.max_number = <?php x__encode('lblMaxNumber'); ?>;
+myLabel.voucher_empty = <?php echo json_encode(pjVoucherModel::message('empty')); ?>;
+myLabel.voucher_applied = <?php x__encode('lblEnqVoucherApplied'); ?>;
+myLabel.voucher_removed = <?php x__encode('lblEnqVoucherRemoved'); ?>;
+myLabel.voucher_unapplied = <?php x__encode('lblEnqVoucherUnapplied'); ?>;
+myLabel.voucher_dropped = <?php x__encode('lblEnqVoucherDropped'); ?>;
 	
 </script>

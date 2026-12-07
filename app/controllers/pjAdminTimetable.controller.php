@@ -29,6 +29,11 @@ class pjAdminTimetable extends pjAdmin
 	            $temp_arr = array();
 	            foreach($time_arr as $time)
 	            {
+	                $time = pjAppController::cleanText($time);
+	                if (!preg_match('/^\d{1,2}:\d{2}(\s?[AaPp][Mm])?$/', $time) || strtotime($time) === false)
+	                {
+	                    pjUtil::redirect(PJ_INSTALL_URL . "index.php?controller=pjAdminTimetable&action=pjActionIndex&err=ATB04");
+	                }
 	                $temp_arr[] = date('H:i', strtotime($time));
 	            }
 	            sort($temp_arr);
@@ -252,6 +257,11 @@ class pjAdminTimetable extends pjAdmin
 	            $temp_arr = array();
 	            foreach($time_arr as $time)
 	            {
+	                $time = pjAppController::cleanText($time);
+	                if (!preg_match('/^\d{1,2}:\d{2}(\s?[AaPp][Mm])?$/', $time) || strtotime($time) === false)
+	                {
+	                    pjUtil::redirect(PJ_INSTALL_URL . "index.php?controller=pjAdminTimetable&action=pjActionIndex&err=ATB04");
+	                }
 	                $temp_arr[] = date('H:i', strtotime($time));
 	            }
 	            sort($temp_arr);

@@ -41,7 +41,14 @@ class pjStripeSDK extends pjPaymentsSDK
 		
 		if (method_exists($http, 'getHttpCode') && $http->getHttpCode() != 200)
 		{
-			return array('status' => 'ERR', 'code' => 101, 'text' => 'HTTP Code: ' . $http->getHttpCode());
+			/* Stripe explains the problem in the response body (invalid key, bad parameter ...): keep it */
+			$text = 'HTTP Code: ' . $http->getHttpCode();
+			$body = json_decode((string) $http->getResponse(), true);
+			if (is_array($body) && !empty($body['error']['message']))
+			{
+				$text .= ' - ' . $body['error']['message'];
+			}
+			return array('status' => 'ERR', 'code' => 101, 'text' => $text);
 		}
 		
 		$response = $http->getResponse();

@@ -37,7 +37,7 @@ $short_days = __('short_days', true);
 				</div>
 				<?php 
 				break;
-			case in_array($controller->_get->toString('err'), array('ABB08', 'ABB04')):	
+			case in_array($controller->_get->toString('err'), array('ABB08', 'ABB04', 'ABB09')):	
 				?>
 				<div class="alert alert-danger">
 					<i class="fa fa-exclamation-triangle m-r-xs"></i>

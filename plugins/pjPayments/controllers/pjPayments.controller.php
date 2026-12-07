@@ -39,7 +39,7 @@ class pjPayments extends pjPaymentsAppController
 	                'action' => 'pjActionSaveOptions',
 	                'params' => array(
 	                    'foreign_id' => $this->getForeignId(),
-	                    'data' => $this->_post->toArray('plugin_payment_options'),
+	                    'data' => pjAppController::cleanDeep($this->_post->toArray('plugin_payment_options')),
 	                )
 	            ), array('return'));
 	        }
@@ -53,11 +53,11 @@ class pjPayments extends pjPaymentsAppController
 	        }
 	        if ($this->_post->check('i18n'))
 	        {
-	            pjMultiLangModel::factory()->updateMultiLang($this->_post->toI18n('i18n'), $this->getForeignId(), 'pjPayment', 'data');
+	            pjMultiLangModel::factory()->updateMultiLang(pjAppController::cleanDeep($this->_post->toI18n('i18n')), $this->getForeignId(), 'pjPayment', 'data');
 	        }
 	        if ($this->_post->check('i18n_options'))
 	        {
-	            pjMultiLangModel::factory()->updateMultiLang($this->_post->toI18n('i18n_options'), $this->getForeignId(), 'pjOption', 'data');
+	            pjMultiLangModel::factory()->updateMultiLang(pjAppController::cleanDeep($this->_post->toI18n('i18n_options')), $this->getForeignId(), 'pjOption', 'data');
 	        }
 	    } else {
 	        $this->set('i18n', pjMultiLangModel::factory()->getMultiLang($this->getForeignId(), 'pjPayment'));
