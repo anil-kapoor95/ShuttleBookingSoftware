@@ -254,7 +254,7 @@ $bodies = __('error_bodies', true);
 									?>
 									<div class="pj-type-image">
 										<p class="m-b-md">
-											<img src="<?php echo PJ_INSTALL_URL . $tpl['arr']['thumb_path'];?>" alt="" class="pj-scale">
+											<img src="<?php echo PJ_INSTALL_URL . $tpl['arr']['thumb_path'];?>" alt="" class="pj-scale" style="max-width:160px;max-height:120px;width:auto;height:auto;">
 										</p>
 										<p class="m-b-md">
 											<a href="<?php echo $_SERVER['PHP_SELF']; ?>?controller=pjAdminLines&amp;action=pjActionDeleteImage&amp;id=<?php echo $tpl['arr']['id'];?>" data-id="<?php echo $tpl['arr']['id']; ?>" class="btn btn-xs btn-danger btn-outline btn-file pj-delete-image"><i class="fa fa-trash"></i> <?php __('btn_delete_image');?></a>
@@ -265,7 +265,7 @@ $bodies = __('error_bodies', true);
 								else
 								{
 									?>
-									<p class="m-b-md"><img src="<?php echo PJ_INSTALL_URL;?>app/web/img/backend/no-image.png" alt="" class="pj-scale"></p>
+									<p class="m-b-md"><img src="<?php echo PJ_INSTALL_URL;?>app/web/img/backend/no-image.png" alt="" class="pj-scale" style="max-width:160px;max-height:120px;width:auto;height:auto;"></p>
 									<?php
 								}
 								?>

@@ -112,6 +112,18 @@ class pjPayments extends pjPaymentsAppController
                 $payment_titles[$k] = $payment_methods[$k];
             }
         }
+        /* an enabled gateway must stay selectable even if no title was saved for this language: fall back to the default name */
+        $options = pjPaymentOptionModel::factory()->getOptions($foreign_id);
+        if (is_array($options))
+        {
+            foreach ($options as $k => $opt)
+            {
+                if (!empty($opt['is_active']) && !empty($payment_methods[$k]) && empty($payment_titles[$k]))
+                {
+                    $payment_titles[$k] = $payment_methods[$k];
+                }
+            }
+        }
         
         return $payment_titles;
     }

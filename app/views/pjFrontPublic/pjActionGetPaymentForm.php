@@ -1,10 +1,3 @@
-<div class="pjSbs-head">
-	<div class="row">
-		<div class="col-sm-12 col-xs-12">
-			&nbsp;
-		</div>
-	</div>
-</div>
 <div class="pjSbs-body">
 	<div class="row">
 		<div class="col-sm-12 text-center">
