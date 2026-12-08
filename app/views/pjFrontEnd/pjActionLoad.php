@@ -333,7 +333,7 @@ var pjQ = pjQ || {},
 					loadScript("<?php echo PJ_INSTALL_URL . $dm->getPath('pj_bootstrap'); ?>pjQuery.bootstrap.min.js", function () {
 						loadScript("<?php echo PJ_INSTALL_URL . $dm->getPath('pj_bootstrap_datetimepicker'); ?>moment-with-locales.min.js", function () {
 							loadScript("<?php echo PJ_INSTALL_URL . $dm->getPath('pj_bootstrap_datetimepicker'); ?>pjQuery.bootstrap-datetimepicker.min.js", function () {
-								loadScript("<?php echo PJ_INSTALL_URL . PJ_JS_PATH ?>pjFront.js", function () {
+								loadScript("<?php echo PJ_INSTALL_URL . PJ_JS_PATH ?>pjFront.js?v=<?php echo (int) round(microtime(true) * 1000); ?>", function () {
 									try {
 										ShuttleBooking_<?php echo $index; ?> = ShuttleBooking(options);
 									} catch (e) {

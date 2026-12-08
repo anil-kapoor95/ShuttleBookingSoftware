@@ -1,6 +1,7 @@
 (function (window, undefined){
 	"use strict";
 	pjQ.$.ajaxSetup({
+		cache: false,
 		xhrFields: {
 			withCredentials: true
 		}
@@ -794,6 +795,10 @@
 					self.showError(self.msg('network', 'A network or server error occurred. Please try again.'), self.loadCheckout);
 				}else{
 					self.$container.html(data);
+					if (self.notice) {
+						self.showNotice(self.notice);
+						self.notice = null;
+					}
 					self.bindCheckout.call(self);
 					pjQ.$('html, body').animate({
 				        scrollTop: self.$container.offset().top
@@ -1146,6 +1151,13 @@
 							} else if (data.code == "119") {
 								self.enableButtons.call(self);
 								if (data.text) { self.showNotice.call(self, data.text); }
+							} else if (data.code == "109" || data.code == "110") {
+								// the captcha of the details step is not valid any more (the step was opened again): back to the details step for a new one
+								self.notice = data.text ? data.text : '';
+								if (!hashBang("#!/loadCheckout")) 
+								{
+									self.loadCheckout.call(self);
+								}
 							} else if (data.code == "121") {
 								// the voucher stopped being valid: back to the details step, message shown in the voucher box
 								if (!hashBang("#!/loadCheckout")) 

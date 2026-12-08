@@ -108,6 +108,10 @@ class pjFront extends pjAppController
 		header("Access-Control-Allow-Credentials: true");
 		header("Access-Control-Allow-Methods: POST, GET, OPTIONS");
 		header("Access-Control-Allow-Headers: Origin, X-Requested-With");
+		/* booking steps are built from the session: the browser (Back / history) must never reuse an earlier copy */
+		header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+		header('Pragma: no-cache');
+		header('Expires: 0');
 	}
 	protected function _get($key)
 	{

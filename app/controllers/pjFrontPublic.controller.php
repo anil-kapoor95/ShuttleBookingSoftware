@@ -276,7 +276,7 @@ class pjFrontPublic extends pjFront
 				        !pjCaptcha::validate($this->_post->toString('captcha'), $_SESSION[$this->defaultCaptcha]) ))
 					{
 						$_SESSION[$this->defaultCaptcha . '_tries'] = (isset($_SESSION[$this->defaultCaptcha . '_tries']) ? (int) $_SESSION[$this->defaultCaptcha . '_tries'] : 0) + 1;
-						pjAppController::jsonResponse(array('status' => 'ERR', 'code' => 110));
+						pjAppController::jsonResponse(array('status' => 'ERR', 'code' => 110, 'text' => __('front_incorrect_captcha', true)));
 					}
 					
 					/* server-side validation of the details form (the browser check can be bypassed) */
@@ -349,6 +349,11 @@ class pjFrontPublic extends pjFront
 						
 					pjAppController::jsonResponse(array('status' => 'OK', 'code' => 200));
 				}else{
+					/* the captcha is drawn again for this visit: an answer kept from an earlier visit would never match it */
+					if (isset($_SESSION[$this->defaultForm]['captcha']))
+					{
+						unset($_SESSION[$this->defaultForm]['captcha']);
+					}
 					$this->pjActionLineDetails();
 					
 					$country_arr = pjBaseCountryModel::factory()

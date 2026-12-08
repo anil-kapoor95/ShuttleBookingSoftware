@@ -161,6 +161,14 @@ class pjFrontEnd extends pjFront
 				pjAppController::jsonResponse(array('status' => 'ERR', 'code' => 119, 'text' => __('front_err_selection', true)));
 			}
 			$pre = $is_return ? 'return_' : '';
+			/* another vehicle or time than before: details that depend on the trip (flight arrival time) and the one-time captcha / payment choice are dropped; personal details stay */
+			if ($this->_is($pre . 'line_id') && ($this->_get($pre . 'line_id') != $this->_get->toInt('line_id') || $this->_get($pre . 'time') != $this->_get->toString('time')) && isset($_SESSION[$this->defaultForm]) && is_array($_SESSION[$this->defaultForm]))
+			{
+				foreach (array('c_flight_time', 'captcha', 'terms', 'payment_method') as $stale)
+				{
+					unset($_SESSION[$this->defaultForm][$stale]);
+				}
+			}
 			$this->_set($pre . 'line_id', $this->_get->toInt('line_id'));
 			$this->_set($pre . 'time', $this->_get->toString('time'));
 			$this->_set($pre . 'duration', $slot['duration']);
@@ -300,7 +308,7 @@ class pjFrontEnd extends pjFront
 			    if ((int) $this->option_arr['o_bf_include_captcha'] === 3 && (!isset($_SESSION[$this->defaultForm]['captcha']) ||
 			        !pjCaptcha::validate($_SESSION[$this->defaultForm]['captcha'], $_SESSION[$this->defaultCaptcha]) ))
 			    {
-			        pjAppController::jsonResponse(array('status' => 'ERR', 'code' => 110));
+			        pjAppController::jsonResponse(array('status' => 'ERR', 'code' => 110, 'text' => __('front_incorrect_captcha', true)));
 			    }
 			}
 			
