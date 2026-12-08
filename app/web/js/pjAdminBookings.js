@@ -110,9 +110,12 @@ var jQuery_1_8_2 = jQuery_1_8_2 || $.noConflict();
 				}
 				var arr = $enqForm.serializeArray().filter(function (x) { return x.name !== 'voucher_code'; });
 				arr.push({name: 'voucher_code', value: code});
+				arr.push({name: 'voucher_fresh', value: 1});
 				$.post("index.php?controller=pjAdminBookings&action=pjActionGetPrices", $.param(arr)).done(function (res) {
 					if (res.voucher_status === 'OK')
 					{
+						// applied again: the voucher is read as it is today, also when the enquiry is saved
+						if ($enqForm.find('input[name="voucher_fresh"]').length === 0) { $('<input type="hidden" name="voucher_fresh" value="1">').appendTo($enqForm); }
 						voucherSetApplied(res.voucher_code);
 						enqFinish(res);
 						voucherMsg(myLabel.voucher_applied, true);
@@ -124,6 +127,7 @@ var jQuery_1_8_2 = jQuery_1_8_2 || $.noConflict();
 				e.preventDefault();
 				voucherSetApplied('');
 				$('#enq_voucher_input').val('');
+				$enqForm.find('input[name="voucher_fresh"]').remove();
 				calPrice(function () { voucherMsg(myLabel.voucher_removed, true); });
 			}).on('keydown', '#enq_voucher_input', function (e) {
 				if (e.which === 13) { e.preventDefault(); $('#enq_voucher_apply').trigger('click'); }

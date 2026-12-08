@@ -291,9 +291,9 @@ class pjAdminBookings extends pjAdmin
 		$kept = false;
 		if ($code !== '')
 		{
-			if (!empty($stored) && !$changed && $stored['voucher_code'] !== NULL && pjVoucherModel::normalize($stored['voucher_code']) === $code)
+			if (!empty($stored) && !$changed && empty($P['voucher_fresh']) && $stored['voucher_code'] !== NULL && pjVoucherModel::normalize($stored['voucher_code']) === $code)
 			{
-				// nothing relevant changed: the saved voucher and discount stay untouched
+				// nothing relevant changed and the voucher was not applied again: the saved voucher and discount stay untouched (an Apply always uses the voucher as it is today)
 				$kept = true;
 				$status = 'OK';
 				$discount = round((float) $stored['discount'], 2);
