@@ -56,7 +56,7 @@ class pjTheme11
 	/* photo fit: key => object-fit, width, height of the photo frame */
 	static public function imgFits()
 	{
-		return array('contain' => array('contain', 'auto', 'auto', 'auto'), 'cover' => array('cover', '86%', '122px', '64px'));
+		return array('contain' => array('contain', 'auto', 'auto', 'auto', '86%', '122px'), 'cover' => array('cover', '100%', '100%', '64px', '100%', '100%'));
 	}
 	
 	/* palette key => colours; the NAME of each palette is a (multilingual) label: lblTheme11Pal_<key> */
@@ -170,6 +170,8 @@ class pjTheme11
 		$vars[] = '--t11-fitw:' . $fits[$design['fit']][1];
 		$vars[] = '--t11-fith:' . $fits[$design['fit']][2];
 		$vars[] = '--t11-sumh:' . $fits[$design['fit']][3];
+		$vars[] = '--t11-fitmw:' . $fits[$design['fit']][4];
+		$vars[] = '--t11-fitmh:' . $fits[$design['fit']][5];
 		$vars[] = '--t11-bw:' . $design['bw'];
 		return "#pjWrapper{" . join(';', $vars) . "}\n";
 	}

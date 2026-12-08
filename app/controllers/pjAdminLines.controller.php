@@ -107,7 +107,7 @@ class pjAdminLines extends pjAdmin
 	                                    if ($Image->save($source_path))
 	                                    {
 	                                        $Image->loadImage($source_path);
-	                                        $Image->resizeSmart(150, 100);
+	                                        $Image->resizeSmart(450, 300);
 	                                        $Image->saveImage($thumb_path);
 	                                        
 	                                        $data['source_path'] = $source_path;
@@ -449,7 +449,7 @@ class pjAdminLines extends pjAdmin
 	                                if ($Image->save($source_path))
 	                                {
 	                                    $Image->loadImage($source_path);
-	                                    $Image->resizeSmart(150, 100);
+	                                    $Image->resizeSmart(450, 300);
 	                                    $Image->saveImage($thumb_path);
 	                                    
 	                                    $data['source_path'] = $source_path;
