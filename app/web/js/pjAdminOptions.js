@@ -241,7 +241,7 @@ var jQuery_1_8_2 = jQuery_1_8_2 || $.noConflict();
 				t11Refresh();
 			}).on("change", 'input[name="t11_font"], input[name="t11_shape"], input[name="t11_img"], input[name="t11_fit"], input[name="t11_bw"]', t11Refresh)
 			.on("click", "#t11Reset", function () {
-				$t11.find('.t11-pal-btn[data-pal="royal"]').trigger("click");
+				$t11.find('.t11-pal-btn[data-pal="coral"]').trigger("click");
 				$t11.find('input[name="t11_font"][value="poppins"]').prop("checked", true);
 				$t11.find('input[name="t11_shape"][value="soft"]').prop("checked", true);
 				$t11.find('input[name="t11_img"][value="square"]').prop("checked", true);

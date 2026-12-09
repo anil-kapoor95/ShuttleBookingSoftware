@@ -78,7 +78,7 @@ class pjTheme11
 	static public function defaults()
 	{
 		$presets = self::presets();
-		return array('palette' => 'royal', 'colors' => $presets['royal'], 'font' => 'poppins', 'shape' => 'soft', 'img' => 'square', 'fit' => 'contain', 'bw' => '1px');
+		return array('palette' => 'coral', 'colors' => $presets['coral'], 'font' => 'poppins', 'shape' => 'soft', 'img' => 'square', 'fit' => 'contain', 'bw' => '1px');
 	}
 	
 	/* Merge a stored/posted design over the defaults, dropping anything that is not valid. */
